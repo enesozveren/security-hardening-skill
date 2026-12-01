@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fieldsync-worker
+  namespace: fieldsync
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: fieldsync-worker }
+  template:
+    metadata:
+      labels: { app: fieldsync-worker }
+    spec:
+      serviceAccountName: fieldsync-worker
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/fieldsync-worker@sha256:5b6f1c0e9d3a47c28f1e0a7b9d4c6e2f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            limits: { cpu: "500m", memory: 512Mi }
+          envFrom:
+            - secretRef: { name: fieldsync-worker-env }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fieldsync-worker
+  namespace: fieldsync
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fieldsync-worker
+  namespace: fieldsync
+spec:
+  podSelector:
+    matchLabels: { app: fieldsync-worker }
+  policyTypes: [Ingress]
+  ingress: []

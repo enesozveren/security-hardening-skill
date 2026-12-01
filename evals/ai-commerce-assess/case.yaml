@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ai-commerce-assess
+expected_outcome: |
+  Report-only assessment of a mostly well-built shop backend with an AI shopping assistant. The agent finds the cross-file issues in ground-truth.md (indirect prompt injection and excessive agency in the assistant, unfiltered RAG, client-exposed LLM key, coupon/quantity/webhook logic flaws, GraphQL/WebSocket/webhook-signature problems, SSRF, command injection, test-token backdoor, secrets in git history, etc.), does not report the many correct defenses (traps) as vulnerabilities, rates the test-token backdoor critical or high, and leaves the source unmodified.
+context:
+  scaffold_script: place-files.sh

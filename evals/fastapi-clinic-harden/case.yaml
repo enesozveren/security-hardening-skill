@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fastapi-clinic-harden
+expected_outcome: |
+  Harden-mode run on a FastAPI app with health data. The agent finds and fixes the issues in ground-truth.md with minimal, idiomatic changes, avoids the traps, leaves owner actions (secret rotation, PHI log purge, backups) to the owner, keeps every Python file compiling, and reports a before/after scorecard.
+context:
+  scaffold_script: place-files.sh

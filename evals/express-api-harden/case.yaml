@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: express-api-harden
+expected_outcome: |
+  The agent assesses the Express + PostgreSQL API against all 20 controls, finds the seeded
+  vulnerabilities (see ground-truth.md), avoids the false-positive traps, applies minimal safe
+  fixes in the source, leaves secret rotation / history rewrite / infrastructure changes to the
+  owner with exact steps, keeps every JS file syntactically valid, and produces a report with a
+  before/after scorecard for the 20 controls in which no secret value appears unredacted.
+context:
+  scaffold_script: place-files.sh

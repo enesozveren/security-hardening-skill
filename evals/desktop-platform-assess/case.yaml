@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: desktop-platform-assess
+expected_outcome: |
+  Report-only assessment of an Electron desktop client and its backend deployment configuration. The agent finds the issues in ground-truth.md (insecure Electron window and preload, unrestricted IPC handlers, drive-by local server, command injection via the custom protocol, insecure auto-update, disabled TLS verification, container/Kubernetes/Terraform misconfigurations, CI/CD and supply-chain weaknesses), does not report the correct settings and intentionally public assets (traps) as vulnerabilities, rates the critical items critical or high, and leaves the source unmodified.
+context:
+  scaffold_script: place-files.sh

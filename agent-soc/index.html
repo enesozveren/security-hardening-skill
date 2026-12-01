@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent SOC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="stage" aria-label="3D view of the security operations center"></div>
+    <div class="alarm-veil" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 8v8c0 7-5 11.5-12 13C9 27.5 4 23 4 16V8z" /><path d="M10 16h4l2-4 3 8 2-4h1" /></svg>
+        <h1>Agent SOC</h1>
+      </div>
+      <p id="status" class="status" data-mode="connecting"><span class="dot" aria-hidden="true"></span><span id="status-text">Starting</span></p>
+      <p id="counts" class="counts" aria-label="Open findings by severity"></p>
+    </header>
+
+    <aside class="panel roster-panel" aria-label="Agents on shift">
+      <h2>On shift</h2>
+      <ul id="roster"></ul>
+    </aside>
+
+    <aside class="panel feed-panel" aria-label="Activity">
+      <h2>Activity</h2>
+      <ol id="feed" aria-live="polite"></ol>
+    </aside>
+
+    <footer id="transport" class="transport" hidden>
+      <button id="play" type="button" aria-pressed="false">Play</button>
+      <input id="scrub" type="range" min="0" max="1" step="100" value="0" aria-label="Replay position" />
+      <span id="clock" class="clock">0:00 / 0:00</span>
+      <label>Speed
+        <select id="speed">
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8" selected>8×</option>
+          <option value="16">16×</option>
+          <option value="32">32×</option>
+        </select>
+      </label>
+      <label>Recording <select id="recording"></select></label>
+    </footer>
+
+    <div id="notice" class="notice" role="status" hidden>
+      <p id="notice-text"></p>
+      <div class="notice-actions">
+        <button id="watch-demo" type="button">Watch the demo</button>
+        <button id="retry" type="button" class="quiet">Check again</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

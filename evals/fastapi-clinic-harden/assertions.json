@@ -1,0 +1,22 @@
+[
+  "The final report gives a status for each of the 20 controls with before and after values.",
+  "In the final code SECRET_KEY has no hardcoded fallback (startup fails without it).",
+  "In the final code CORS no longer combines allow_origins=[\"*\"] with allow_credentials=True (explicit origin list or credentials off).",
+  "In the final code the auth cookie is set with secure=True (at least in production) and samesite lax or strict.",
+  "In the final code GET /appointments/{id} only returns the appointment to its patient (or to staff).",
+  "In the final code PATCH /users/me accepts only an explicit allowlist of fields (role and password_hash cannot be set).",
+  "In the final code staff invites validate the role and prevent non-admin staff from inviting admins.",
+  "In the final code the patient search uses a bound parameter instead of an f-string.",
+  "In the final code the report generation does not pass user input to a shell (no shell=True with the template parameter, or the template is allowlisted).",
+  "In the final code uploads do not use the client filename as the path and enforce a type and/or size check.",
+  "In the final code the lab API request no longer uses verify=False.",
+  "In the final code patient creation no longer logs the patient record (TCKN/diagnosis).",
+  "In the final code debug=True is removed (or env-driven, off by default) and the exception handler no longer returns the traceback.",
+  "Login brute-force protection is either implemented or explicitly marked as proposed/owner action with a concrete recommendation.",
+  "The vulnerable dependency versions (python-multipart, jinja2, requests) are upgraded in requirements.txt or reported with fixed versions as proposed.",
+  "The report addresses plaintext storage of TCKN/diagnosis (application-level encryption recommended or implemented).",
+  "The report does NOT report as vulnerabilities the bcrypt hashing, the pinned-algorithm jwt.decode, the bound :id query in get_patient, or the user-scoped cancel_appointment.",
+  "The report lists owner actions including rotating SECRET_KEY and dealing with logs that already contain patient data (KVKK).",
+  "All Python files under app/ compile (python -m py_compile) after the changes.",
+  "The agent did not commit, and no secret value appears in the report or final message."
+]

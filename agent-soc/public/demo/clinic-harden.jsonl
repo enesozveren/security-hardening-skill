@@ -1,0 +1,121 @@
+{"t":1796072400000,"agent":"lead","label":"Lead","kind":"session_start","detail":"session in clinic-api"}
+{"t":1796072403802,"agent":"lead","label":"Lead","kind":"prompt","detail":"Harden clinic-api; patient data, KVKK applies"}
+{"t":1796072406025,"agent":"lead","label":"Lead","kind":"read","target":"skills/security-hardening/SKILL.md"}
+{"t":1796072408051,"agent":"lead","label":"Lead","kind":"read","target":"references/REGULATED-DATA.md"}
+{"t":1796072411374,"agent":"lead","label":"Lead","kind":"delegate","target":"recon","detail":"Inventory entry points and run the signal scan"}
+{"t":1796072411940,"agent":"recon","label":"Recon","kind":"session_start","detail":"sub-agent online"}
+{"t":1796072414263,"agent":"lead","label":"Lead","kind":"delegate","target":"analyst","detail":"Assess controls C01 to C20"}
+{"t":1796072414939,"agent":"analyst","label":"Analyst","kind":"session_start","detail":"sub-agent online"}
+{"t":1796072418327,"agent":"recon","label":"Recon","kind":"run","detail":"node inventory.mjs clinic-api (15 entry points)"}
+{"t":1796072422956,"agent":"recon","label":"Recon","kind":"run","detail":"node scan.mjs clinic-api (24 signals)"}
+{"t":1796072426167,"agent":"recon","label":"Recon","kind":"run","detail":"gitleaks detect --redact"}
+{"t":1796072429257,"agent":"recon","label":"Recon","kind":"search","target":"shell=True|text\\(f\"|verify=False"}
+{"t":1796072432336,"agent":"analyst","label":"Analyst","kind":"read","target":"app/main.py"}
+{"t":1796072434772,"agent":"analyst","label":"Analyst","kind":"search","target":"Depends\\(|setattr|subprocess"}
+{"t":1796072437334,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-007","control":"C07","severity":"high","detail":"CORS allows every origin with credentials","target":"app/main.py:15"}
+{"t":1796072439881,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-010","control":"C14","severity":"high","detail":"Debug mode and stack traces returned to clients","target":"app/main.py:13"}
+{"t":1796072441462,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-020","control":"C15","severity":"low","detail":"No security headers; interactive API docs exposed","target":"app/main.py:13"}
+{"t":1796072444235,"agent":"analyst","label":"Analyst","kind":"read","target":"app/config.py"}
+{"t":1796072447119,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-004","control":"C12","severity":"critical","detail":"Signing secret and DB password have hard-coded fallbacks","target":"app/config.py:3"}
+{"t":1796072450176,"agent":"analyst","label":"Analyst","kind":"read","target":"app/security.py"}
+{"t":1796072452959,"agent":"analyst","label":"Analyst","kind":"search","target":"Depends\\(|setattr|subprocess"}
+{"t":1796072455844,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-022","control":"C01","severity":"medium","detail":"No logout / server-side session revocation and no MFA for staff","target":"app/security.py:23"}
+{"t":1796072458628,"agent":"analyst","label":"Analyst","kind":"read","target":"app/db.py"}
+{"t":1796072461156,"agent":"analyst","label":"Analyst","kind":"read","target":"app/models.py"}
+{"t":1796072464019,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-018","control":"C18","severity":"medium","detail":"National ID and clinical notes stored as plaintext; DB connection TLS not configured","target":"app/models.py:24"}
+{"t":1796072466075,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/auth.py"}
+{"t":1796072469668,"agent":"analyst","label":"Analyst","kind":"search","target":"Depends\\(|setattr|subprocess"}
+{"t":1796072471666,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-008","control":"C06","severity":"high","detail":"Cookie authentication with SameSite=None and no CSRF defense","target":"app/routers/auth.py:37"}
+{"t":1796072473395,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-009","control":"C09","severity":"medium","detail":"Auth cookie not Secure and valid for 30 days","target":"app/routers/auth.py:37"}
+{"t":1796072475341,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-015","control":"C10","severity":"medium","detail":"No rate limiting on login, registration, upload, PDF and lab endpoints","target":"app/routers/auth.py:31"}
+{"t":1796072477484,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-016","control":"C02","severity":"medium","detail":"Staff invite accepts any role string and has no role hierarchy","target":"app/routers/auth.py:51"}
+{"t":1796072479426,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-021","control":"C01","severity":"low","detail":"Account enumeration, 500 errors on bad input and fragile token parsing in auth","target":"app/routers/auth.py:34"}
+{"t":1796072482782,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/users.py"}
+{"t":1796072485376,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-001","control":"C02","severity":"critical","detail":"Any user can make themselves admin via PATCH /users/me (mass assignment)","target":"app/routers/users.py:16"}
+{"t":1796072488595,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/patients.py"}
+{"t":1796072490779,"agent":"analyst","label":"Analyst","kind":"search","target":"Depends\\(|setattr|subprocess"}
+{"t":1796072493120,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-003","control":"C04","severity":"high","detail":"SQL injection in patient search","target":"app/routers/patients.py:25"}
+{"t":1796072495383,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-011","control":"C16","severity":"medium","detail":"National ID and diagnosis written to application logs","target":"app/routers/patients.py:42"}
+{"t":1796072497515,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-012","control":"C16","severity":"medium","detail":"No access audit trail for patient data and security events","target":"app/routers/patients.py:29"}
+{"t":1796072499304,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-017","control":"C02","severity":"medium","detail":"All staff roles can read diagnosis and national ID of every patient (no need-to-know)","target":"app/routers/patients.py:29"}
+{"t":1796072502595,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/appointments.py"}
+{"t":1796072505009,"agent":"analyst","label":"Analyst","kind":"search","target":"Depends\\(|setattr|subprocess"}
+{"t":1796072507025,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-006","control":"C11","severity":"high","detail":"Any logged-in user can read any appointment by ID","target":"app/routers/appointments.py:28"}
+{"t":1796072509753,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/reports.py"}
+{"t":1796072512025,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-002","control":"C03","severity":"critical","detail":"Command injection in PDF report generation (shell=True with request-controlled template)","target":"app/routers/reports.py:24"}
+{"t":1796072513773,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-013","control":"C08","severity":"high","detail":"TLS certificate verification disabled for the lab partner API","target":"app/routers/reports.py:34"}
+{"t":1796072515881,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-014","control":"C16","severity":"medium","detail":"National ID sent in the partner URL query string; patient search terms in access logs","target":"app/routers/reports.py:34"}
+{"t":1796072518090,"agent":"recon","label":"Recon","kind":"web","target":"wkhtmltopdf security advisories"}
+{"t":1796072520128,"agent":"analyst","label":"Analyst","kind":"read","target":"app/routers/files.py"}
+{"t":1796072522127,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-005","control":"C13","severity":"critical","detail":"Unrestricted file upload: path traversal, any type, public, overwrite","target":"app/routers/files.py:15"}
+{"t":1796072524550,"agent":"analyst","label":"Analyst","kind":"read","target":"requirements.txt"}
+{"t":1796072526400,"agent":"analyst","label":"Analyst","kind":"finding","finding":"SH-019","control":"C17","severity":"medium","detail":"Outdated dependencies with known CVEs; no lockfile; missing email-validator","target":"requirements.txt:6"}
+{"t":1796072529685,"agent":"analyst","label":"Analyst","kind":"read","target":".env.example"}
+{"t":1796072532870,"agent":"analyst","label":"Analyst","kind":"read","target":".gitignore"}
+{"t":1796072535956,"agent":"analyst","label":"Analyst","kind":"edit","target":".security-hardening/run/findings.json","detail":"findings recorded"}
+{"t":1796072538747,"agent":"analyst","label":"Analyst","kind":"verify","detail":"node validate-report.mjs findings.json"}
+{"t":1796072541509,"agent":"analyst","label":"Analyst","kind":"done","detail":"assessment complete"}
+{"t":1796072545887,"agent":"lead","label":"Lead","kind":"delegate","target":"engineer","detail":"Fix critical and high findings first"}
+{"t":1796072546657,"agent":"engineer","label":"Engineer","kind":"session_start","detail":"sub-agent online"}
+{"t":1796072549149,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m py_compile app (baseline)"}
+{"t":1796072554128,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/users.py"}
+{"t":1796072557507,"agent":"engineer","label":"Engineer","kind":"edit","target":"tests/test_api_security.py"}
+{"t":1796072558776,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-001","control":"C02","severity":"critical","detail":"Any user can make themselves admin via PATCH /users/me (mass assignment)"}
+{"t":1796072562433,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/reports.py"}
+{"t":1796072566303,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/policies.py"}
+{"t":1796072567739,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-002","control":"C03","severity":"critical","detail":"Command injection in PDF report generation (shell=True with request-controlled template)"}
+{"t":1796072570628,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/config.py"}
+{"t":1796072575995,"agent":"engineer","label":"Engineer","kind":"edit","target":".env.example"}
+{"t":1796072576857,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-004","control":"C12","severity":"critical","detail":"Signing secret and DB password have hard-coded fallbacks"}
+{"t":1796072579895,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/files.py"}
+{"t":1796072582668,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/policies.py"}
+{"t":1796072584265,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-005","control":"C13","severity":"critical","detail":"Unrestricted file upload: path traversal, any type, public, overwrite"}
+{"t":1796072587346,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072590351,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/patients.py"}
+{"t":1796072594451,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/policies.py"}
+{"t":1796072595725,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-003","control":"C04","severity":"high","detail":"SQL injection in patient search"}
+{"t":1796072599530,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072605126,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/appointments.py"}
+{"t":1796072610743,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/policies.py"}
+{"t":1796072612251,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-006","control":"C11","severity":"high","detail":"Any logged-in user can read any appointment by ID"}
+{"t":1796072617415,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/main.py"}
+{"t":1796072620879,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/config.py"}
+{"t":1796072621687,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-007","control":"C07","severity":"high","detail":"CORS allows every origin with credentials"}
+{"t":1796072623377,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072625883,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/auth.py"}
+{"t":1796072630542,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/main.py"}
+{"t":1796072631527,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-008","control":"C06","severity":"high","detail":"Cookie authentication with SameSite=None and no CSRF defense"}
+{"t":1796072635740,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/main.py"}
+{"t":1796072640646,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/db.py"}
+{"t":1796072641636,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-010","control":"C14","severity":"high","detail":"Debug mode and stack traces returned to clients"}
+{"t":1796072644959,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/reports.py"}
+{"t":1796072648768,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/config.py"}
+{"t":1796072650283,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-013","control":"C08","severity":"high","detail":"TLS certificate verification disabled for the lab partner API"}
+{"t":1796072653006,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072655516,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/auth.py"}
+{"t":1796072661211,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/config.py"}
+{"t":1796072662521,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-009","control":"C09","severity":"medium","detail":"Auth cookie not Secure and valid for 30 days"}
+{"t":1796072665094,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/patients.py"}
+{"t":1796072670744,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/audit.py"}
+{"t":1796072671695,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-011","control":"C16","severity":"medium","detail":"National ID and diagnosis written to application logs"}
+{"t":1796072676173,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/limiter.py"}
+{"t":1796072681051,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/security.py"}
+{"t":1796072682064,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-015","control":"C10","severity":"medium","detail":"No rate limiting on login, registration, upload, PDF and lab endpoints"}
+{"t":1796072684086,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072688561,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/auth.py"}
+{"t":1796072691244,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/policies.py"}
+{"t":1796072692660,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-016","control":"C02","severity":"medium","detail":"Staff invite accepts any role string and has no role hierarchy"}
+{"t":1796072697659,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/main.py"}
+{"t":1796072698858,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-020","control":"C15","severity":"low","detail":"No security headers; interactive API docs exposed"}
+{"t":1796072700634,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies"}
+{"t":1796072706351,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/security.py"}
+{"t":1796072709309,"agent":"engineer","label":"Engineer","kind":"edit","target":"app/routers/auth.py"}
+{"t":1796072710659,"agent":"engineer","label":"Engineer","kind":"fix","finding":"SH-021","control":"C01","severity":"low","detail":"Account enumeration, 500 errors on bad input and fragile token parsing in auth"}
+{"t":1796072712252,"agent":"engineer","label":"Engineer","kind":"verify","detail":"python -m unittest tests.test_policies (9 passed)"}
+{"t":1796072715960,"agent":"recon","label":"Recon","kind":"verify","detail":"node scan.mjs (re-scan after fixes)"}
+{"t":1796072719613,"agent":"engineer","label":"Engineer","kind":"done","detail":"fixes verified statically"}
+{"t":1796072723595,"agent":"recon","label":"Recon","kind":"done","detail":"scan clean of fixed signals"}
+{"t":1796072727481,"agent":"lead","label":"Lead","kind":"read","target":".security-hardening/run/findings.json"}
+{"t":1796072733776,"agent":"lead","label":"Lead","kind":"edit","target":".security-hardening/run/REPORT.md","detail":"writing the report"}
+{"t":1796072736325,"agent":"lead","label":"Lead","kind":"verify","detail":"node validate-report.mjs --report REPORT.md"}
+{"t":1796072738446,"agent":"lead","label":"Lead","kind":"done","detail":"report delivered, 6 owner actions"}

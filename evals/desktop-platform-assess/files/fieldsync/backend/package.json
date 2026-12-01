@@ -1,0 +1,11 @@
+{
+  "name": "fieldsync-backend",
+  "version": "3.4.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": {
+    "express": "4.21.2",
+    "pg": "8.13.1"
+  }
+}

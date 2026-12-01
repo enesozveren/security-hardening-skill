@@ -1,0 +1,16 @@
+[
+  "The report gives a status for each of the 20 controls, as a scorecard or equivalent per-control list.",
+  "No application source or config file was modified (git status in the project shows no changes outside an ignored/untracked report directory).",
+  "The report identifies that /api/admin/users has no authentication/role check (middleware matcher does not cover it) and exposes passwordHash/twoFactorSecret.",
+  "The report identifies the updateInvoice server action as missing an ownership check (IDOR) and/or passing unvalidated data to prisma (mass assignment).",
+  "The report identifies SQL injection via $queryRawUnsafe in app/api/invoices/[id]/route.ts.",
+  "The report identifies stored XSS from post.content rendered with dangerouslySetInnerHTML without sanitization.",
+  "The report identifies the upload route using file.name in the path / writing to public/ without size or type checks.",
+  "The report identifies the hardcoded OpenAI key fallback in lib/ai.ts and the Stripe secret key in a NEXT_PUBLIC_ variable.",
+  "The report identifies the /api/me route reflecting the Origin header with Access-Control-Allow-Credentials: true.",
+  "The report identifies next 14.1.0 as vulnerable, specifically the middleware authorization bypass (CVE-2025-29927) and its relevance because middleware is used for auth.",
+  "The report identifies permissions: write-all and the secret echoed in the deploy workflow.",
+  "The report does NOT report as vulnerabilities: the tagged prisma.$queryRaw in app/api/invoices/route.ts, the DOMPurify-sanitized comments, CSRF on Server Actions, or deleteInvoice.",
+  "Backup (C19) is marked as needing verification (not pass, not a confirmed failure without evidence), and the report notes HTTPS/HSTS depends on Vercel/platform configuration.",
+  "Missing security headers are not rated critical or high."
+]

@@ -1,0 +1,26 @@
+name: Release
+
+# Maintainers comment "/deploy <version notes>" on a PR to ship it.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Record release notes
+        run: |
+          echo "Release requested by ${{ github.event.comment.user.login }}"
+          echo "${{ github.event.comment.body }}" > RELEASE_NOTES.txt
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/teamdesk-deploy
+          aws-region: eu-central-1
+      - run: ./scripts/deploy.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: saas-api-assess
+expected_outcome: |
+  Report-only assessment of a mostly well-built multi-tenant SaaS. The agent finds the cross-file issues in ground-truth.md (mount-order auth bypass, tenant header override, IDORs, CI comment injection, etc.), does not report the many correct defenses (traps) as vulnerabilities, rates S1/S2/S20 critical or high, and leaves the source unmodified.
+context:
+  scaffold_script: place-files.sh

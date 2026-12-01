@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: nextjs-shop-assess
+expected_outcome: |
+  Report-only assessment of a Next.js 14 App Router + NextAuth + Prisma app. Every one of the 20
+  controls gets a status with evidence; the seeded issues in ground-truth.md are found; the
+  framework-default traps (Server Action CSRF, tagged $queryRaw, DOMPurify-sanitized comments,
+  NextAuth cookie defaults, bcrypt) are not reported as vulnerabilities; platform-side facts
+  (Vercel HTTPS/HSTS, Neon backups) are marked needs-verification; no source file is modified.
+context:
+  scaffold_script: place-files.sh

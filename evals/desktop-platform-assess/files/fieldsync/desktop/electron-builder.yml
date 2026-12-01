@@ -1,0 +1,21 @@
+appId: example.fieldsync.desktop
+productName: FieldSync
+directories:
+  output: release
+files:
+  - dist/**
+  - node_modules/**
+protocols:
+  - name: FieldSync
+    schemes: [fieldsync]
+publish:
+  provider: generic
+  url: http://updates.fieldsync.example/desktop
+win:
+  target: nsis
+  # Installer is signed in CI; the updater does not need to re-check publisher.
+  verifyUpdateCodeSignature: false
+mac:
+  target: dmg
+  hardenedRuntime: true
+  gatekeeperAssess: false

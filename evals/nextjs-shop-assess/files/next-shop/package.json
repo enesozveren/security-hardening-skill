@@ -1,0 +1,29 @@
+{
+  "name": "next-shop",
+  "version": "0.4.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@prisma/client": "5.10.0",
+    "bcryptjs": "^2.4.3",
+    "isomorphic-dompurify": "^2.4.0",
+    "next": "14.1.0",
+    "next-auth": "^4.24.5",
+    "openai": "^4.28.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "stripe": "^14.18.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "20.11.17",
+    "@types/react": "18.2.55",
+    "prisma": "5.10.0",
+    "typescript": "5.3.3"
+  }
+}

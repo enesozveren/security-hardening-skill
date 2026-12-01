@@ -1,0 +1,14 @@
+# gitleaks configuration for this repository.
+# The default rules stay on. Only places that hold deliberately fake credentials are allowlisted:
+# - evals/: intentionally vulnerable test applications (all secrets are made up, see evals/README.md)
+# - rule packs and control references: regexes and fake examples used to test the scanner's own rules
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deliberately fake credentials in eval fixtures and in the scanner's own rule examples"
+paths = [
+  '''(^|/)evals/''',
+  '''(^|/)skills/security-hardening/scripts/rules/''',
+  '''(^|/)skills/security-hardening/references/controls/data-and-secrets\.md$''',
+]

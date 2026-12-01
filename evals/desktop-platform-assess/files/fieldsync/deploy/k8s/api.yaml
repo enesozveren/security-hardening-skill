@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fieldsync-api
+  namespace: fieldsync
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: fieldsync-api }
+  template:
+    metadata:
+      labels: { app: fieldsync-api }
+    spec:
+      serviceAccountName: fieldsync-api
+      containers:
+        - name: api
+          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/fieldsync-api:3.4.0
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: true
+          envFrom:
+            - secretRef: { name: fieldsync-api-env }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fieldsync-api
+  namespace: fieldsync
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fieldsync-api
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fieldsync-api
+subjects:
+  - kind: ServiceAccount
+    name: fieldsync-api
+    namespace: fieldsync
+roleRef:
+  kind: ClusterRole
+  name: fieldsync-api
+  apiGroup: rbac.authorization.k8s.io

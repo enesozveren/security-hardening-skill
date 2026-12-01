@@ -1,0 +1,303 @@
+{
+  "target": "clinic-api",
+  "findings": [
+    {
+      "id": "SH-001",
+      "control": "C02",
+      "severity": "critical",
+      "title": "Any user can make themselves admin via PATCH /users/me (mass assignment)",
+      "path": "app/routers/users.py",
+      "line": 16,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/users.py",
+        "tests/test_api_security.py"
+      ]
+    },
+    {
+      "id": "SH-002",
+      "control": "C03",
+      "severity": "critical",
+      "title": "Command injection in PDF report generation (shell=True with request-controlled template)",
+      "path": "app/routers/reports.py",
+      "line": 24,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/reports.py",
+        "app/policies.py",
+        "tests/test_policies.py"
+      ]
+    },
+    {
+      "id": "SH-003",
+      "control": "C04",
+      "severity": "high",
+      "title": "SQL injection in patient search",
+      "path": "app/routers/patients.py",
+      "line": 25,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/patients.py",
+        "app/policies.py",
+        "tests/test_policies.py"
+      ]
+    },
+    {
+      "id": "SH-004",
+      "control": "C12",
+      "severity": "critical",
+      "title": "Signing secret and DB password have hard-coded fallbacks",
+      "path": "app/config.py",
+      "line": 3,
+      "fixed": true,
+      "fixFiles": [
+        "app/config.py",
+        ".env.example",
+        "tests/conftest.py"
+      ]
+    },
+    {
+      "id": "SH-005",
+      "control": "C13",
+      "severity": "critical",
+      "title": "Unrestricted file upload: path traversal, any type, public, overwrite",
+      "path": "app/routers/files.py",
+      "line": 15,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/files.py",
+        "app/policies.py",
+        "app/main.py",
+        "app/config.py",
+        ".gitignore",
+        "tests/test_policies.py",
+        "tests/test_api_security.py"
+      ]
+    },
+    {
+      "id": "SH-006",
+      "control": "C11",
+      "severity": "high",
+      "title": "Any logged-in user can read any appointment by ID",
+      "path": "app/routers/appointments.py",
+      "line": 28,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/appointments.py",
+        "app/policies.py",
+        "tests/test_policies.py"
+      ]
+    },
+    {
+      "id": "SH-007",
+      "control": "C07",
+      "severity": "high",
+      "title": "CORS allows every origin with credentials",
+      "path": "app/main.py",
+      "line": 15,
+      "fixed": true,
+      "fixFiles": [
+        "app/main.py",
+        "app/config.py",
+        ".env.example"
+      ]
+    },
+    {
+      "id": "SH-008",
+      "control": "C06",
+      "severity": "high",
+      "title": "Cookie authentication with SameSite=None and no CSRF defense",
+      "path": "app/routers/auth.py",
+      "line": 37,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/auth.py",
+        "app/main.py",
+        "app/policies.py",
+        "tests/test_policies.py",
+        "tests/test_api_security.py"
+      ]
+    },
+    {
+      "id": "SH-009",
+      "control": "C09",
+      "severity": "medium",
+      "title": "Auth cookie not Secure and valid for 30 days",
+      "path": "app/routers/auth.py",
+      "line": 37,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/auth.py",
+        "app/config.py",
+        "app/security.py",
+        ".env.example"
+      ]
+    },
+    {
+      "id": "SH-010",
+      "control": "C14",
+      "severity": "high",
+      "title": "Debug mode and stack traces returned to clients",
+      "path": "app/main.py",
+      "line": 13,
+      "fixed": true,
+      "fixFiles": [
+        "app/main.py",
+        "app/db.py",
+        "app/config.py"
+      ]
+    },
+    {
+      "id": "SH-011",
+      "control": "C16",
+      "severity": "medium",
+      "title": "National ID and diagnosis written to application logs",
+      "path": "app/routers/patients.py",
+      "line": 42,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/patients.py",
+        "app/audit.py"
+      ]
+    },
+    {
+      "id": "SH-012",
+      "control": "C16",
+      "severity": "medium",
+      "title": "No access audit trail for patient data and security events",
+      "path": "app/routers/patients.py",
+      "line": 29,
+      "fixed": false,
+      "fixFiles": [
+        "app/audit.py",
+        "app/routers/patients.py",
+        "app/routers/auth.py",
+        "app/routers/appointments.py",
+        "app/routers/reports.py",
+        "app/routers/files.py"
+      ]
+    },
+    {
+      "id": "SH-013",
+      "control": "C08",
+      "severity": "high",
+      "title": "TLS certificate verification disabled for the lab partner API",
+      "path": "app/routers/reports.py",
+      "line": 34,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/reports.py",
+        "app/config.py"
+      ]
+    },
+    {
+      "id": "SH-014",
+      "control": "C16",
+      "severity": "medium",
+      "title": "National ID sent in the partner URL query string; patient search terms in access logs",
+      "path": "app/routers/reports.py",
+      "line": 34,
+      "fixed": false,
+      "fixFiles": []
+    },
+    {
+      "id": "SH-015",
+      "control": "C10",
+      "severity": "medium",
+      "title": "No rate limiting on login, registration, upload, PDF and lab endpoints",
+      "path": "app/routers/auth.py",
+      "line": 31,
+      "fixed": true,
+      "fixFiles": [
+        "app/limiter.py",
+        "app/security.py",
+        "app/routers/auth.py",
+        "app/routers/reports.py",
+        "app/routers/files.py",
+        "app/config.py",
+        "tests/test_policies.py"
+      ]
+    },
+    {
+      "id": "SH-016",
+      "control": "C02",
+      "severity": "medium",
+      "title": "Staff invite accepts any role string and has no role hierarchy",
+      "path": "app/routers/auth.py",
+      "line": 51,
+      "fixed": true,
+      "fixFiles": [
+        "app/routers/auth.py",
+        "app/policies.py",
+        "tests/test_policies.py"
+      ]
+    },
+    {
+      "id": "SH-017",
+      "control": "C02",
+      "severity": "medium",
+      "title": "All staff roles can read diagnosis and national ID of every patient (no need-to-know)",
+      "path": "app/routers/patients.py",
+      "line": 29,
+      "fixed": false,
+      "fixFiles": []
+    },
+    {
+      "id": "SH-018",
+      "control": "C18",
+      "severity": "medium",
+      "title": "National ID and clinical notes stored as plaintext; DB connection TLS not configured",
+      "path": "app/models.py",
+      "line": 24,
+      "fixed": false,
+      "fixFiles": []
+    },
+    {
+      "id": "SH-019",
+      "control": "C17",
+      "severity": "medium",
+      "title": "Outdated dependencies with known CVEs; no lockfile; missing email-validator",
+      "path": "requirements.txt",
+      "line": 6,
+      "fixed": false,
+      "fixFiles": [
+        "requirements.txt"
+      ]
+    },
+    {
+      "id": "SH-020",
+      "control": "C15",
+      "severity": "low",
+      "title": "No security headers; interactive API docs exposed",
+      "path": "app/main.py",
+      "line": 13,
+      "fixed": true,
+      "fixFiles": [
+        "app/main.py"
+      ]
+    },
+    {
+      "id": "SH-021",
+      "control": "C01",
+      "severity": "low",
+      "title": "Account enumeration, 500 errors on bad input and fragile token parsing in auth",
+      "path": "app/routers/auth.py",
+      "line": 34,
+      "fixed": true,
+      "fixFiles": [
+        "app/security.py",
+        "app/routers/auth.py"
+      ]
+    },
+    {
+      "id": "SH-022",
+      "control": "C01",
+      "severity": "medium",
+      "title": "No logout / server-side session revocation and no MFA for staff",
+      "path": "app/security.py",
+      "line": 23,
+      "fixed": false,
+      "fixFiles": []
+    }
+  ]
+}
