@@ -9,6 +9,7 @@
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A518-5b7290?style=flat-square">
   <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-5b7290?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-5b7290?style=flat-square">
+  <a href="https://github.com/sponsors/enesozveren"><img alt="sponsor" src="https://img.shields.io/badge/sponsor-%E2%99%A5-db61a2?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -274,6 +275,10 @@ agent-soc/                       optional 3D live view of agent activity
 docs/assets/                     images used in this README
 ```
 </details>
+
+## Support the project
+
+security-hardening is free and open source. If it caught something before your launch or saved you an audit, you can support its development through **[GitHub Sponsors](https://github.com/sponsors/enesozveren)**. Stars, bug reports and new rules help just as much.
 
 ## Contributing & security
 
