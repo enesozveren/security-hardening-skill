@@ -23,6 +23,7 @@ export const CASES = [
   { rule: 'C02-laravel-mass-assign', control: 'C02', pos: { 'a.php': '<?php $u->fill($request->all());' }, neg: { 'a.php': '<?php $u->fill($request->validated());' } },
   { rule: 'C02-drf-allowany', control: 'C02', pos: { 'a.py': 'permission_classes = [AllowAny]' }, neg: { 'a.py': 'permission_classes = [IsAuthenticated]' } },
   { rule: 'C02-drf-all-fields', control: 'C02', pos: { 'a.py': "fields = '__all__'" }, neg: { 'a.py': "fields = ['id', 'name']" } },
+  { rule: 'C02-middleware-matcher', name: 'Next.js 16 proxy.ts', control: 'C02', pos: { 'src/proxy.ts': "export const config = { matcher: ['/dashboard/:path*'] }" }, neg: { 'src/lib/router.ts': "export const config = { matcher: ['/dashboard/:path*'] }" } },
   // C03
   { rule: 'C03-schema-passthrough', control: 'C03', pos: { 'app.js': 'const s = z.object({ a: z.string() }).passthrough()' }, neg: { 'app.js': 'const s = z.object({ a: z.string() }).strict()' } },
   { rule: 'C03-redirect-prefix-check', control: 'C03', pos: { 'app.js': "if (next.startsWith('/')) res.redirect(next)" }, neg: { 'app.js': 'if (allowed.has(next)) go(next)' } },
@@ -73,6 +74,10 @@ export const CASES = [
   { rule: 'C10-trust-proxy-true', control: 'C10', pos: { 'app.js': "app.set('trust proxy', true)" }, neg: { 'app.js': "app.set('trust proxy', 1)" } },
   { rule: 'C10-body-limit-large', control: 'C10', pos: { 'app.js': "app.use(express.json({ limit: '500mb' }))" }, neg: { 'app.js': "app.use(express.json({ limit: '1mb' }))" } },
   // C11
+  { rule: 'C11-query-builder-by-id', name: 'Supabase by id only', control: 'C11', pos: { 'app.ts': 'const { data } = await supabase.from("drafts").select("*").eq("id", id).single()' }, neg: { 'app.ts': 'const { data } = await supabase.from("drafts").select("*").eq("id", id).eq("user_id", user.id).single()' } },
+  { rule: 'C11-query-builder-by-id', name: 'Supabase multi-line chain with owner filter', control: 'C11', pos: { 'app.ts': 'const { data } = await supabase\n  .from("drafts")\n  .select("*")\n  .eq("id", id)\n  .single()' }, neg: { 'app.ts': 'const { data } = await supabase\n  .from("drafts")\n  .select("*")\n  .eq("id", id)\n  .eq("user_id", user.id)\n  .single()' } },
+  { rule: 'C11-query-builder-by-id', name: 'Drizzle by id only', control: 'C11', pos: { 'app.ts': 'const [d] = await db.select().from(drafts).where(eq(drafts.id, id))' }, neg: { 'app.ts': 'const [d] = await db.select().from(drafts).where(and(eq(drafts.id, id), eq(drafts.authorId, session.user.id)))' } },
+  { rule: 'C11-query-builder-by-id', name: 'Drizzle: own record by session id', control: 'C11', pos: { 'app.ts': 'const d = await db.query.drafts.findFirst({ where: eq(drafts.id, params.id) })' }, neg: { 'app.ts': 'const me = await db.query.users.findFirst({ where: eq(users.id, session.user.id) })' } },
   { rule: 'C11-lookup-by-id', control: 'C11', pos: { 'app.js': 'const p = await Post.findById(req.params.id)' }, neg: { 'app.js': 'const p = await Post.findById(req.params.id, { userId: req.user.id })' } },
   // C12 (the value-bearing secret rules are covered in the redaction block)
   { rule: 'C12-private-key', control: 'C12', pos: { 'k.js': "const k = '-----BEGIN RSA PRIVATE KEY-----'" }, neg: { 'k.js': "const k = '-----BEGIN PUBLIC KEY-----'" } },

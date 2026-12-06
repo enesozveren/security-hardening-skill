@@ -12,10 +12,11 @@ Read with the control references. Next.js blurs the client/server boundary: code
 
 ## Where Next.js apps break
 1. **Server Actions are public POST endpoints.** `"use server"` functions (in files or inline) can be invoked directly with any arguments. Each action must authenticate (`await auth()`), authorize the specific object (C11), and validate arguments (C03). Auth on the page that renders the form does not protect the action.
-2. **Middleware is not an authorization layer by itself.**
+2. **Middleware (Next.js 16: Proxy) is not an authorization layer by itself.**
+   - **Find it under both names.** Next.js 16 renamed `middleware.ts` to `proxy.ts` (exported function `proxy`, same `config.matcher`, at the project root or in `src/`); it runs on the Node.js runtime. `middleware.ts` still works but is deprecated. Everything in this item applies to `proxy.ts` the same way, and `inventory.mjs` lists both under `config.middleware` with a `kind`. A project with neither file has no request-level guard at all: every page, route handler and server action must check auth itself.
    - `matcher` gaps: `'/dashboard/:path*'` does not cover `/api/*`, `/admin`, or `/settings`. Compare the matcher with the real route tree.
    - CVE-2025-29927 (`x-middleware-subrequest` bypass) skipped middleware entirely on self-hosted Next.js < 12.3.5 / 13.5.9 / 14.2.25 / 15.2.3. If the version is affected and middleware does auth → **critical** (C17 + C02). Fix: upgrade; defense in depth: check auth in handlers too.
-   - Middleware runs on the edge without DB access in many setups — it often only checks "a cookie exists", not that it is valid.
+   - Middleware runs on the edge without DB access in many setups — it often only checks "a cookie exists", not that it is valid. `proxy.ts` on the Node.js runtime can verify the session properly, but an optimistic cookie check there is still only a first filter: the handler must check again.
 3. **Route handlers** (`app/**/route.ts`) and **Pages API routes** (`pages/api/**`) have no built-in auth, CSRF or rate limiting. Every exported `GET/POST/PUT/PATCH/DELETE` needs its own checks.
 4. **Data over-exposure to client components**: a server component that fetches `prisma.user.findMany()` and passes the result to a `"use client"` component serializes every field (including `passwordHash`, tokens) into the HTML/RSC payload. Use `select`. `import 'server-only'` in data modules prevents accidental client imports.
 5. **Server Action closures and IDs**: values captured in an inline action's closure are encrypted, but arguments bound with `.bind(null, id)` are client-controlled — re-check ownership.
@@ -23,7 +24,7 @@ Read with the control references. Next.js blurs the client/server boundary: code
 7. **Image optimizer**: `images.remotePatterns` with `hostname: '**'` or `domains` broad lets anyone use your server to fetch arbitrary images (cost/abuse; historical SSRF advisories). Restrict to the hosts you use. Older versions had SSRF in Server Actions via Host header (CVE-2024-34351, fixed 14.1.1).
 8. **Redirects**: `redirect(searchParams.next)` / `NextResponse.redirect(new URL(userInput, req.url))` → open redirect (C03).
 9. **ISR/`unstable_cache`/`fetch` cache**: caching per-user data under a shared key leaks it across users (C11). Check cache keys include the user or the data is public.
-10. **Headers**: none by default except some on Vercel. Add in `next.config` (`headers()`), and a nonce CSP in middleware when inline scripts are needed.
+10. **Headers**: none by default except some on Vercel. Add in `next.config` (`headers()`), and a nonce CSP in middleware / `proxy.ts` when inline scripts are needed.
 11. `poweredByHeader` defaults to `true` (sends `X-Powered-By: Next.js`) — `hardening`, info.
 
 ## Fix snippets

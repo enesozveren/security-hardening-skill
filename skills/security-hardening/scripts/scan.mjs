@@ -24,10 +24,11 @@ const CONFIG = ['.json', '.yml', '.yaml', '.toml', '.ini', '.cfg', '.conf', '.en
 const ANY = null
 const WORKFLOW = (rel) => /(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/config\.yml|bitbucket-pipelines\.yml|azure-pipelines\.yml)$/.test(rel)
 const COMPOSE = (rel) => /(^|\/)(docker-)?compose[^/]*\.ya?ml$/.test(rel)
-const ENVFILE = (rel) => /(^|\/)\.env[^/]*$/.test(rel)
+const ENVFILE = (rel) => /(^|\/)(\.env[^/]*|\.dev\.vars)$/.test(rel)
 const PLACEHOLDER = /(changeme|change_me|example|your[-_]|<[^>]+>|\$\{|xxx+|\*{3,}|placeholder|dummy|sample|redacted|todo|replace|insert|process\.env|os\.environ|getenv|env\(|import\.meta\.env|^test$|^password$|^secret$)/i
 
-// rule: { id, control, level: 'high'|'medium'|'low'|'info' (signal strength, not severity), re, ext?: [], file?: fn, exclude?: re (line), secret?: bool, msg }
+// rule: { id, control, level: 'high'|'medium'|'low'|'info' (signal strength, not severity), re, ext?: [], file?: fn, exclude?: re (line),
+//         excludeWindow?: [before, after] (exclude is tested on those surrounding lines too), secret?: bool, msg }
 const RULES = [
   // ---- C01 Authentication
   { id: 'C01-fast-hash', control: 'C01', level: 'medium', re: /createHash\(\s*['"](md5|sha1|sha256|sha512)['"]\s*\)|hashlib\.(md5|sha1|sha256)\(|\b(md5|sha1)\(\s*\$|CryptoJS\.(MD5|SHA1|SHA256)\(/i, ext: CODE, msg: 'Fast hash. A finding only if it hashes passwords or other low-entropy secrets (fine for checksums, ETags, or hashing random tokens).' },
@@ -50,7 +51,7 @@ const RULES = [
   { id: 'C02-laravel-mass-assign', control: 'C02', level: 'high', re: /\$guarded\s*=\s*\[\s*\]|->(fill|update|create|forceFill)\(\s*\$request->all\(\)|::create\(\s*\$request->all\(\)/, ext: ['.php'], msg: 'Mass assignment from $request->all().' },
   { id: 'C02-drf-all-fields', control: 'C02', level: 'medium', re: /fields\s*=\s*['"]__all__['"]/, ext: ['.py'], msg: 'Serializer/form exposes all fields; check writable privileged fields.' },
   { id: 'C02-drf-allowany', control: 'C02', level: 'medium', re: /AllowAny|permission_classes\s*=\s*\[\s*\]/, ext: ['.py'], msg: 'Endpoint open to anonymous users; confirm it is public by design.' },
-  { id: 'C02-middleware-matcher', control: 'C02', level: 'info', re: /matcher\s*:/, file: (r) => /(^|\/)(src\/)?middleware\.(t|j)s$/.test(r), msg: 'Next.js middleware matcher: compare its coverage with the real route tree; middleware must not be the only auth layer.' },
+  { id: 'C02-middleware-matcher', control: 'C02', level: 'info', re: /matcher\s*:/, file: (r) => /(^|\/)(src\/)?(middleware|proxy)\.(t|j)s$/.test(r), msg: 'Next.js middleware/proxy matcher (proxy.ts is the Next.js 16 name for middleware.ts): compare its coverage with the real route tree; it must not be the only auth layer.' },
   { id: 'C02-fail-open-catch', control: 'C02', level: 'low', re: /catch\s*(\(\s*\w*\s*\))?\s*\{\s*(next\(\)|return\s+next\(\)|return\s+true;?)\s*\}/, ext: JS, msg: 'Catch block that continues/allows: check that auth failures do not fail open.' },
   // ---- C03 Input validation and related injection
   { id: 'C03-schema-passthrough', control: 'C03', level: 'medium', re: /\.passthrough\(\)|extra\s*=\s*['"]allow['"]|Extra\.allow|forbidUnknownValues\s*:\s*false|whitelist\s*:\s*false/, ext: CODE, msg: 'Schema keeps unknown keys: if the parsed object is written to the database, clients can set columns the schema never listed (tenant_id, role, owner).' },
@@ -103,11 +104,14 @@ const RULES = [
   { id: 'C10-body-limit-large', control: 'C10', level: 'low', re: /limit\s*:\s*['"]\d{3,}mb['"]|bodySizeLimit\s*:\s*['"]\d{3,}mb['"]/i, ext: JS, msg: 'Very large body limit.' },
   // ---- C11 IDOR hints
   { id: 'C11-lookup-by-id', control: 'C11', level: 'info', re: /\b(db|session|self\.db|self\.session)\.get\(\s*\w+\s*,\s*\w*_?id\b|\.(findById|findByPk|findOrFail|get_object_or_404)\(\s*(req\.params|params|request|\$request|\$id|id|pk)\b|where\s*:\s*\{\s*id\s*(:\s*[\w.[\]'"]+)?\s*\}|WHERE\s+id\s*=\s*(\$\d|\?|:id|%s)\s*['"`]/i, ext: CODE, exclude: /req\.user\.id|session\.user|request\.user|user_id\s*=|userId\s*[:,}]|auth\.uid|currentUser/i, msg: 'Lookup by id only: confirm ownership/tenant/role is enforced for this resource.' },
+  // Query builders spread a query over several lines (.from().select().eq('id', id).eq('user_id', uid)), so the
+  // ownership filter is looked for in a small window around the hit, not only on the same line.
+  { id: 'C11-query-builder-by-id', control: 'C11', level: 'low', re: /\.eq\(\s*['"]id['"]\s*,|\beq\(\s*\w+\.id\s*,/, ext: JS, excludeWindow: [3, 4], exclude: /\.eq\(\s*['"](user_id|owner_id|author_id|tenant_id|org_id|created_by)['"]|\beq\(\s*\w+\.(userId|ownerId|authorId|tenantId|orgId|createdBy|user_id|owner_id|author_id)\b|\beq\(\s*\w+\.id\s*,\s*(session|ctx\.session|req\.user|user|currentUser|me)\b[\w.?]*\)|auth\.uid/i, msg: 'Supabase / Drizzle query filtered by id only: confirm ownership is enforced. Supabase: an RLS policy comparing the owner column with auth.uid() covers the anon/user client, but a service-role client bypasses RLS and needs .eq("user_id", user.id). Drizzle has no RLS: add the owner column, e.g. where(and(eq(t.id, id), eq(t.userId, user.id))).' },
   // ---- C12 Secrets (values redacted in output)
   { id: 'C12-aws-key', control: 'C12', level: 'high', secret: true, re: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, ext: ANY, msg: 'AWS access key ID.' },
   { id: 'C12-private-key', control: 'C12', level: 'high', secret: true, re: /-----BEGIN (RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/, ext: ANY, msg: 'Private key material.' },
   { id: 'C12-stripe-live', control: 'C12', level: 'high', secret: true, re: /\b(sk|rk)_live_[0-9a-zA-Z]{10,}/, ext: ANY, msg: 'Stripe live secret/restricted key.' },
-  { id: 'C12-stripe-test', control: 'C12', level: 'low', secret: true, re: /\bsk_test_[0-9a-zA-Z]{10,}/, ext: ANY, msg: 'Stripe test secret key.' },
+  { id: 'C12-stripe-test', control: 'C12', level: 'low', secret: true, re: /\b(sk|rk)_test_[0-9a-zA-Z]{10,}/, ext: ANY, msg: 'Stripe (or Clerk) test secret/restricted key.' },
   { id: 'C12-github-token', control: 'C12', level: 'high', secret: true, re: /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})/, ext: ANY, msg: 'GitHub token.' },
   { id: 'C12-slack-token', control: 'C12', level: 'high', secret: true, re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/, ext: ANY, msg: 'Slack token.' },
   { id: 'C12-google-api-key', control: 'C12', level: 'medium', secret: true, re: /\bAIza[0-9A-Za-z_-]{35}\b/, ext: ANY, msg: 'Google API key (some are public by design, e.g. Firebase web config; check restrictions).' },
@@ -232,7 +236,7 @@ const HASH_COMMENT_EXT = new Set(['.py', '.rb', '.sh', '.bash', '.yml', '.yaml',
 function isCommentLine(line, ext, rel) {
   const t = line.trimStart()
   if (t.startsWith('//') || t.startsWith('/*') || t.startsWith('* ') || t === '*' || t.startsWith('<!--') || t.startsWith('{/*')) return true
-  if (t.startsWith('#') && (HASH_COMMENT_EXT.has(ext) || /(^|\/)(Dockerfile[^/]*|Containerfile|Makefile|Procfile|\.env[^/]*|\.gitignore|\.dockerignore)$/.test(rel))) return true
+  if (t.startsWith('#') && (HASH_COMMENT_EXT.has(ext) || /(^|\/)(Dockerfile[^/]*|Containerfile|Makefile|Procfile|\.env[^/]*|\.dev\.vars|\.gitignore|\.dockerignore)$/.test(rel))) return true
   if (ext === '.php' && t.startsWith('#') && !t.startsWith('#[')) return true
   if (ext === '.sql' && t.startsWith('--')) return true
   return false
@@ -309,7 +313,7 @@ for (const rel of files) {
       if (!rule.secret && isCommentLine(line, ext, rel)) continue
       const m = line.match(rule.re)
       if (!m) continue
-      if (rule.exclude && rule.exclude.test(line)) continue
+      if (rule.exclude && rule.exclude.test(rule.excludeWindow ? lines.slice(Math.max(0, i - rule.excludeWindow[0]), i + rule.excludeWindow[1] + 1).join('\n') : line)) continue
       let snippet = line.trim().slice(0, 220)
       if (rule.secret) {
         const value = rule.valueGroup ? m[rule.valueGroup] : m[0]
@@ -515,6 +519,7 @@ if (args.out) writeFileSync(args.out, JSON.stringify(result, null, 2))
 if (args.json) { process.stdout.write(JSON.stringify(result, null, 2)); process.exit(0) }
 
 const p = (...a) => console.log(...a)
+const LEVEL_RANK = { high: 0, medium: 1, low: 2, info: 3 }
 p(`# Signal scan: ${root} (${files.length} files, security-hardening scripts v${SCRIPT_VERSION})`)
 const byControl = {}
 for (const h of hits) (byControl[h.control] ||= []).push(h)
@@ -525,8 +530,12 @@ for (const c of order) {
   const list = byControl[c]
   if (!list) continue
   p(`\n## ${c} — ${list.length} signal(s)`)
-  for (const h of list.slice(0, 40)) p(`[${h.level}] ${h.rule}  ${h.file}:${h.line}${h.in_test ? ' (test)' : ''}\n    ${h.snippet}`)
-  if (list.length > 40) p(`    ... ${list.length - 40} more in signals.json`)
+  // Strongest signals first; every "high" signal is printed even past the 40-line cap, so a real key in a
+  // noisy project is never hidden behind low-signal hits that happen to come earlier in file order.
+  list.sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level])
+  const shown = list.filter((h, i) => i < 40 || h.level === 'high')
+  for (const h of shown) p(`[${h.level}] ${h.rule}  ${h.file}:${h.line}${h.in_test ? ' (test)' : ''}\n    ${h.snippet}`)
+  if (list.length > shown.length) p(`    ... ${list.length - shown.length} more (lower signal) in signals.json`)
 }
 if (depFindings.length) { p(`\n## C17 — dependency manifest review (${depFindings.length})`); for (const d of depFindings) p(`[${d.kind}] ${d.package}@${d.spec} (${d.prod ? 'prod' : 'dev'}) ${d.file}${d.fixed_in ? ` → fixed in ${d.fixed_in}` : ''}: ${d.note}`) }
 p('\nRule notes are in signals.json (field "note"). Signals are not findings: confirm each in source.')

@@ -299,6 +299,17 @@ describe('inventory: Next.js', () => {
     assert.ok(find(res, 'GET', '/api/ping'))
   })
 
+  test('ownership hints for Supabase and Drizzle owner filters', () => {
+    const handler = (query) => `export async function GET(req, { params }) {\n  const { id } = await params\n  ${query}\n  return Response.json(d)\n}\n`
+    const res = inventoryFiles({
+      'app/api/sa/[id]/route.ts': handler('const { data: d } = await supabase.from("drafts").select("*").eq("id", id).single()'),
+      'app/api/sb/[id]/route.ts': handler('const { data: d } = await supabase.from("drafts").select("*").eq("id", id).eq("user_id", user.id).single()'),
+      'app/api/da/[id]/route.ts': handler('const [d] = await db.select().from(drafts).where(eq(drafts.id, id))'),
+      'app/api/db/[id]/route.ts': handler('const [d] = await db.select().from(drafts).where(and(eq(drafts.id, id), eq(drafts.authorId, user.id)))'),
+    })
+    assert.deepEqual(['/api/sa/[id]', '/api/sb/[id]', '/api/da/[id]', '/api/db/[id]'].map(p => find(res, 'GET', p).signals.ownership), [false, true, false, true])
+  })
+
   test('auth, validation, role and ownership hints inside a route handler', () => {
     const src = [
       'export async function POST(req) {',
@@ -388,6 +399,19 @@ describe('inventory: Next.js', () => {
     assert.deepEqual(c.ci, ['.github/workflows/ci.yml'])
     assert.deepEqual(c.dependency_bots, ['.github/dependabot.yml'])
     assert.deepEqual(c.orm_schema, ['prisma/schema.prisma'])
+  })
+
+  test('config: Next.js 16 proxy.ts is listed with its matcher; an unrelated proxy.ts is not', () => {
+    const res = inventoryFiles({
+      'next.config.ts': 'export default {}',
+      'src/proxy.ts': "import { NextResponse } from 'next/server'\nexport function proxy(req) { return NextResponse.next() }\nexport const config = { matcher: ['/dashboard/:path*'] }\n",
+    })
+    const m = res.json.config.middleware
+    assert.equal(m.length, 1)
+    assert.deepEqual([m[0].path, m[0].kind], ['src/proxy.ts', 'proxy'])
+    assert.match(m[0].matcher, /\/dashboard\/:path\*/)
+    const other = inventoryFiles({ 'proxy.ts': "import httpProxy from 'http-proxy'\nhttpProxy.createProxyServer({ target: 'http://localhost:3000' }).listen(8080)\n" })
+    assert.deepEqual(other.json.config.middleware, [])
   })
 })
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 2026-12-06
+Fixes from a community test run on a mid-sized Next.js full-stack project.
+- **Provider secrets (C12).** New rule pack `rules/secrets.mjs` with 23 provider key formats the scanner missed: Stripe/Svix webhook secrets, Resend, SendGrid, Mailgun, Twilio, Hugging Face, Replicate, Groq, xAI, npm, GitLab, Google OAuth client secrets, Telegram bots, Discord and Slack webhooks, Shopify, DigitalOcean, PlanetScale, Doppler, Linear, Notion, Sentry auth tokens, Mapbox secret tokens. Stripe `rk_test_` keys are caught; the Supabase `sb_secret_` rule now redacts its value and is checked in git history. Cloudflare `.dev.vars` is scanned like an env file.
+- **Strong signals are never hidden.** The text output sorts each control's signals by strength and always prints every `high` signal; before, the first 40 signals in file order were shown, so a real key in a noisy project could fall behind low-signal hits.
+- **Secrets in every report artifact.** The validator now refuses unredacted keys in `coverage-ledger.json`, not only in `findings.json` and `REPORT.md`, and uses the provider patterns from the rule packs, so a key format the scanner learns is refused in reports too.
+- **Next.js 16 `proxy.ts`.** Inventory lists `proxy.ts` (the Next.js 16 name for `middleware.ts`) under `config.middleware` with its matcher and a `kind`; the matcher-coverage signal covers it; the Next.js guide explains the rename and the Node.js runtime. An unrelated `proxy.ts` (dev proxy) is ignored.
+- **Ownership in query builders (C11).** New `C11-query-builder-by-id` signal for Supabase `.eq('id', id)` and Drizzle `eq(t.id, id)` lookups without an owner filter, looked for across the surrounding lines of a multi-line chain; inventory recognises `.eq('user_id', …)` and `eq(t.userId, …)` as ownership hints. Before, a Supabase or Drizzle lookup gave the same (empty) result with or without the owner check.
+- **README.** "Example: one filter apart" shows a vulnerable and a scoped lookup side by side and what each layer (scan, inventory, hunter, independent verifier) says about them.
+- Scanner rules can declare `excludeWindow` to look for a mitigating pattern on nearby lines. 870 tests.
+
 ## 1.1.0 — 2026-12-01
 Gaps found by comparing against a 27-item pre-launch checklist for AI-built ("vibe-coded") apps.
 - **Supabase, Firebase and app builders.** New stack guide `references/stacks/baas-and-builders.md`: Supabase RLS and policies, `service_role` keys in client env, Edge Functions without JWT verification; Firestore/Storage/Realtime Database rules; Appwrite, PocketBase, Convex; risk patterns of apps generated with Lovable, Bolt, Replit, v0 and Cursor (client-only authorization, client-side prices, secrets in client env). Rule pack `rules/baas.mjs` (17 rules; the public anon key and Firebase web `apiKey` are deliberately not findings). Inventory surfaces `supabase`, `firebase`, `vibe-builder`; Phase 0 identifies builder, backend service and hosting.

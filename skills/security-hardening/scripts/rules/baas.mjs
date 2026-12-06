@@ -64,7 +64,7 @@ export default [
     examples: { unsafe: ["VITE_SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi"], safe: ["VITE_SUPABASE_ANON_KEY=eyJhbGciOi"], file: ".env" },
   },
   {
-    id: "C12-SUPA-SB-SECRET-KEY", control: "C12", level: "high",
+    id: "C12-SUPA-SB-SECRET-KEY", control: "C12", level: "high", secret: true,
     re: /\bsb_secret_[A-Za-z0-9_-]{20,}/,
     files: /(^|\/)\.env[^/]*$|\.(env|[jt]sx?|mjs|cjs|vue|svelte|astro|json|toml|ya?ml|sql|py|sh|md)$/,
     msg: "Supabase secret API key (bypasses RLS) present in the repository; rotate and move to server-only secrets.",

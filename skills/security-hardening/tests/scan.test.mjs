@@ -293,6 +293,30 @@ describe('scan: secret redaction', () => {
     } finally { cleanup(dir) }
   })
 
+  test('provider keys from the secrets pack are redacted; Cloudflare .dev.vars is scanned', () => {
+    const resend = 're_' + 'Ab12Cd34_' + 'FAKEFAKEFAKEFAKEFAKE'
+    const res = scanFiles({ 'lib/mail.ts': 'const r = new Resend("' + resend + '")', '.dev.vars': 'OPENAI_KEY=' + FAKE.sk + '\n' })
+    assert.ok(hit(res, 'C12-resend-key'), rules(res).join(','))
+    assert.ok(!res.stdout.includes(resend))
+    const devVars = res.json.hits.find(h => h.file === '.dev.vars')
+    assert.ok(devVars, 'no hit in .dev.vars')
+    assert.ok(!res.stdout.includes(FAKE.sk))
+  })
+
+  test('human output lists high signals first and never hides them behind the 40-line cap', () => {
+    const files = {}
+    for (let i = 0; i < 45; i++) files[`a${String(i).padStart(2, '0')}.js`] = "const c = { password: 'FakePassword" + i + "x' }"
+    files['zz.js'] = 'const k = "' + FAKE.aws + '"'
+    const dir = makeFixture(files)
+    try {
+      const r = spawnSync(process.execPath, [SCAN, dir, '--controls', 'C12'], { encoding: 'utf8' })
+      const section = r.stdout.slice(r.stdout.indexOf('## C12'))
+      const first = section.split('\n').find(l => l.startsWith('['))
+      assert.match(first, /^\[high\] C12-aws-key/)
+      assert.match(section, /more \(lower signal\) in signals\.json/)
+    } finally { cleanup(dir) }
+  })
+
   test('non-secret rule snippets redact DB connection string passwords (C18-superuser)', () => {
     const res = scanFiles({ 'db.js': "const pool = new Pool({ connectionString: 'postgres://postgres:" + FAKE.dbPw2 + "@db/app' })" })
     assert.ok(hit(res, 'C18-superuser'), rules(res).join(','))

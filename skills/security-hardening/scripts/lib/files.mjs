@@ -22,7 +22,7 @@ const TEXT_EXT = new Set([
   '.dart', '.plist', '.entitlements', '.pbxproj', '.bicep', '.jsonnet', '.libsonnet', '.cue', '.proto', '.lua', '.ex', '.exs',
 ])
 
-const SPECIAL_NAMES = /^(Dockerfile.*|Containerfile|Makefile|Procfile|\.env.*|\.gitignore|\.dockerignore|\.npmrc|\.yarnrc(\.yml)?|\.pypirc|pip\.conf|\.nvmrc|Caddyfile|Jenkinsfile|nginx.*|go\.(mod|sum|work)|Gemfile|Rakefile|Podfile|Cartfile|Brewfile|Vagrantfile|Tiltfile|CMakeLists\.txt|BUILD(\.bazel)?|WORKSPACE|Pipfile|\.htaccess|\.terraform\.lock\.hcl|gradlew|mvnw|config\.ru|\.replit|replit\.nix|firestore\.rules|storage\.rules)$/i
+const SPECIAL_NAMES = /^(Dockerfile.*|Containerfile|Makefile|Procfile|\.env.*|\.dev\.vars|\.gitignore|\.dockerignore|\.npmrc|\.yarnrc(\.yml)?|\.pypirc|pip\.conf|\.nvmrc|Caddyfile|Jenkinsfile|nginx.*|go\.(mod|sum|work)|Gemfile|Rakefile|Podfile|Cartfile|Brewfile|Vagrantfile|Tiltfile|CMakeLists\.txt|BUILD(\.bazel)?|WORKSPACE|Pipfile|\.htaccess|\.terraform\.lock\.hcl|gradlew|mvnw|config\.ru|\.replit|replit\.nix|firestore\.rules|storage\.rules)$/i
 
 export const MAX_FILE_BYTES = 1_500_000
 
@@ -84,7 +84,7 @@ export function isTestPath(rel) {
 }
 
 // Printed by every script and stored in its JSON output, so two runs can be compared reliably.
-export const SCRIPT_VERSION = '1.1.0'
+export const SCRIPT_VERSION = '1.2.0'
 
 export function parseArgs(argv) {
   const args = { _: [] }

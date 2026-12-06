@@ -78,7 +78,7 @@ const SIG = {
   rate_limit: /(rateLimit|rate-limit|RateLimit|limiter|Limiter|throttle|Throttle|slowapi|ratelimit|@Throttle)/,
   upload: /(multer|upload\.(single|array|fields|any)|as File\b|instanceof File|busboy|formidable|UploadFile|request\.FILES|->file\(|hasFile\(|multipart)/,
   csrf: /(csrf|xsrf|sec-fetch-site|Sec-Fetch-Site|assertSameOrigin|sameOrigin|verifyOrigin|checkOrigin)/i,
-  ownership: /(userId\s*:\s*(session|user|req\.user|ctx)|\{\s*id\s*,\s*(userId|ownerId|authorId|tenantId)\s*\}|["`]?userId["`]?\s*=\s*(\$\{|\$\d|\?)|user_id\s*=\s*(\$\d|\?|:user|%s|request\.user)|owner\s*=\s*request\.user|ownerId|tenantId\s*:\s*(session|user|req)|\.user_id\s*(===|!==|==|!=)|authorId\s*:\s*(session|user)|->user\(\)->|where\(\s*['"]user_id['"]|filter\(\s*owner|isOwner|AND\s+user_id\s*=)/i,
+  ownership: /(userId\s*:\s*(session|user|req\.user|ctx)|\{\s*id\s*,\s*(userId|ownerId|authorId|tenantId)\s*\}|["`]?userId["`]?\s*=\s*(\$\{|\$\d|\?)|user_id\s*=\s*(\$\d|\?|:user|%s|request\.user)|owner\s*=\s*request\.user|ownerId|tenantId\s*:\s*(session|user|req)|\.user_id\s*(===|!==|==|!=)|authorId\s*:\s*(session|user)|->user\(\)->|where\(\s*['"]user_id['"]|filter\(\s*owner|isOwner|AND\s+user_id\s*=|\.eq\(\s*['"](user_id|owner_id|author_id|tenant_id|org_id|created_by)['"]|\beq\(\s*\w+\.(userId|ownerId|authorId|tenantId|orgId|createdBy|user_id|owner_id|author_id)\b)/i,
 }
 const ID_IN_PATH = /(:\w*id\b|\[\w*id\]|\{\w*id\}|<(int:|uuid:|str:)?\w*id>|:\w+|\[\w+\]|\{\w+\})/i
 const ID_IN_CODE = /(function\s+\w+\s*\(\s*\w*[iI]d\b|params\.\w*[iI]d\b|params\[['"]\w*id['"]\]|req\.params\.\w+|searchParams\.get\(\s*['"]\w*[iI]d['"]\)|body\.\w*[iI]d\b|query\.\w*[iI]d\b|\$request->(input|get|route)\(\s*['"]\w*id['"]|kwargs\[['"]\w*pk['"]\]|\bpk\b)/
@@ -289,11 +289,15 @@ for (const e of entryPoints) {
 const cfg = (re) => files.filter(f => re.test(f))
 const config = {
   next_config: cfg(/(^|\/)next\.config\.(js|mjs|cjs|ts)$/),
-  middleware: cfg(/(^|\/)(src\/)?middleware\.(t|j)s$/).map(f => {
+  // Next.js request interceptor: middleware.ts (<= 15) or proxy.ts (16+, same role, renamed; runs on the Node.js runtime).
+  // A root proxy.ts is only counted when it looks like the Next.js one, since other tools use that name for dev proxies.
+  middleware: cfg(/(^|\/)(src\/)?(middleware|proxy)\.(t|j)s$/).map(f => {
     const t = readText(root, f)
+    const kind = /(^|\/)proxy\.(t|j)s$/.test(f) ? 'proxy' : 'middleware'
+    if (kind === 'proxy' && !/export\s+(default\s+)?(async\s+)?function\s+proxy\b|export\s+(const|\{)[^\n]*\bproxy\b|NextResponse|NextRequest|next\/server|matcher\s*:/.test(t)) return null
     const matcher = (t.match(/matcher\s*:\s*(\[[\s\S]*?\]|['"][^'"]+['"])/) || [])[1]
-    return { path: f, matcher: matcher ? matcher.replace(/\s+/g, ' ').slice(0, 300) : null }
-  }),
+    return { path: f, kind, matcher: matcher ? matcher.replace(/\s+/g, ' ').slice(0, 300) : null }
+  }).filter(Boolean),
   docker: cfg(/(^|\/)(Dockerfile[^/]*|Containerfile)$/),
   compose: cfg(/(^|\/)(docker-)?compose[^/]*\.ya?ml$/),
   ci: cfg(/(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/config\.yml|bitbucket-pipelines\.yml|azure-pipelines\.yml|Jenkinsfile)$/),
@@ -306,7 +310,7 @@ const config = {
   framework_settings: cfg(/(^|\/)(settings(\/[^/]+)?\.py|config\/(app|session|cors|database|auth)\.php|bootstrap\/app\.php|app\/Http\/Kernel\.php|main\.ts|app\.module\.ts|server\.(t|j)s|app\.(t|j)s|index\.(t|j)s)$/).filter(f => !f.includes('/components/')).slice(0, 40),
   error_pages: cfg(/(^|\/)app\/(.*\/)?(error|global-error)\.(t|j)sx?$/),
 }
-const envFiles = files.filter(f => /(^|\/)\.env(\.|$)/.test(basename(f)) || /(^|\/)\.env[^/]*$/.test(f)).map(f => ({ path: f, tracked: git.is_repo ? tracked.has(f) : null, example: /example|sample|template|dist/i.test(f) }))
+const envFiles = files.filter(f => /(^|\/)\.env(\.|$)/.test(basename(f)) || /(^|\/)(\.env[^/]*|\.dev\.vars)$/.test(f)).map(f => ({ path: f, tracked: git.is_repo ? tracked.has(f) : null, example: /example|sample|template|dist/i.test(f) }))
 const gitignore = readText(root, '.gitignore')
 const dockerignore = readText(root, '.dockerignore')
 const trackedSensitive = git.is_repo ? (git.tracked || []).filter(f => /(^|\/)\.env(?!\.(example|sample|template|dist)$)[^/]*$|\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)id_(rsa|ed25519|ecdsa)$|\.(sql|dump|bak|backup)$|credentials\.json$|service-account[^/]*\.json$/i.test(f)) : []

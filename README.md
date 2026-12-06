@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.1.0-3fd0c9?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-1.2.0-3fd0c9?style=flat-square">
   <img alt="controls" src="https://img.shields.io/badge/controls-37-3fd0c9?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-808%20passing-2ea043?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-870%20passing-2ea043?style=flat-square">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A518-5b7290?style=flat-square">
   <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-5b7290?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-5b7290?style=flat-square">
@@ -34,7 +34,7 @@
 
 AI coding tools ship features fast, and the screen never shows what is missing: an endpoint that returns anyone's order, a price the browser can change, a key in the client bundle, a Supabase table without row-level security. This skill looks for exactly that, and it does not stop at pointing:
 
-- **37 controls, 300+ tested rules.** Not a prompt with a checklist: every detection rule ships with safe and unsafe examples, and 808 tests keep them honest. Each control has pass criteria, false-positive traps and fix patterns.
+- **37 controls, 300+ tested rules.** Not a prompt with a checklist: every detection rule ships with safe and unsafe examples, and 870 tests keep them honest. Each control has pass criteria, false-positive traps and fix patterns.
 - **Every required defense, not only exploits.** A missing rate limit, CSRF token or backup policy is reported too — labelled `missing-control` or `hardening`, never dressed up as a critical bug.
 - **Proof, not opinions.** Every finding points to `file:line`, names who can exploit it, and survives an independent agent that tries to refute it. A coverage ledger records what was examined, so "nothing found" never hides "nothing looked at".
 - **It fixes, then proves the fix.** In harden mode it applies the smallest safe change, runs your tests in a no-network Docker sandbox, adds a regression test, and re-scores. What only you can do — rotate a leaked key, close a public bucket — comes back as an exact owner-action list.
@@ -120,6 +120,27 @@ flowchart TD
 7. **Report** — validated JSON first, then `REPORT.md` with a release decision a non-technical owner can act on.
 8. **Fix & verify** (harden) — smallest change at the right layer; behaviour-sensitive changes (CSP, CORS origins, rate limits) in safe form; tests in the sandbox; independent re-check; before → after scorecard.
 </details>
+
+### Example: one filter apart
+
+The most common bug in AI-built apps is a record fetched by its id alone. Two Next.js route handlers that differ by one filter:
+
+```ts
+// A — any logged-in user can read anyone's draft by changing the id in the URL
+const { data } = await supabase.from('drafts').select('*').eq('id', id).single()
+
+// B — scoped to the signed-in owner
+const { data: { user } } = await supabase.auth.getUser()
+const { data } = await supabase.from('drafts').select('*').eq('id', id).eq('user_id', user.id).single()
+```
+
+| Layer | A | B |
+|---|---|---|
+| `scan.mjs` | `C11-query-builder-by-id` lead at the query line | silent |
+| `inventory.mjs` | listed under *entry points taking an id with NO ownership/role hint* | `owner` hint present |
+| Hunter + independent verifier | read the client and the policies: a service-role client, or a `drafts` table without an RLS policy comparing `user_id` with `auth.uid()`, makes A a **C11 finding**; a user client with that policy makes it a pass, with the policy as evidence | pass, after checking that `user.id` comes from the verified session and not from the request |
+
+Scripts only point; the decision comes from reading code. An owner check can also live in an RLS policy, a helper or a shared query function that no single-line rule sees, so every C11 lead is traced route → query → policy by an agent, and a second agent that never saw the first one's reasoning tries to refute the result. Prisma (`where: { id }` vs `where: { id, userId }`) and Drizzle (`eq(t.id, id)` vs `and(eq(t.id, id), eq(t.userId, user.id))`) are handled the same way.
 
 ### Running your code safely
 

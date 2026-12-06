@@ -10,6 +10,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, SCRIPT_VERSION } from './lib/files.mjs'
 import { CONTROL_IDS, CONTROL_COUNT } from './lib/catalog.mjs'
+import { loadRulePacks } from './rules/index.mjs'
 
 const args = parseArgs(process.argv.slice(2))
 const file = args._[0]
@@ -142,8 +143,10 @@ if (mode === 'harden' && findings.some(f => f.fix?.status === 'fixed') && run.sa
 
 // ---------- coverage ledger (optional) ----------
 let ledgerSummary = null
+let ledgerRaw = null
 if (args.ledger) {
   const L = readJson(args.ledger)
+  ledgerRaw = JSON.stringify(L)
   const before = errors.length
   check(L, schema.$defs.ledger, '$ledger')
   const units = Array.isArray(L.units) ? L.units : []
@@ -182,13 +185,19 @@ if (args.ledger) {
 
 // ---------- secret leakage check ----------
 const SECRET_RES = [
-  /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b(sk|rk)_live_[0-9a-zA-Z]{10,}/, /\bsk_test_[0-9a-zA-Z]{10,}/,
+  /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b(sk|rk)_live_[0-9a-zA-Z]{10,}/, /\b(sk|rk)_test_[0-9a-zA-Z]{10,}/,
   /\bgh[pousr]_[A-Za-z0-9]{36,}/, /\bgithub_pat_[A-Za-z0-9_]{50,}/, /\bxox[baprs]-[A-Za-z0-9-]{10,}/, /\bAIza[0-9A-Za-z_-]{35}\b/,
   /\bsk-(proj-|ant-|svcacct-)?[A-Za-z0-9_-]{20,}/, /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
   /\b(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqps?):\/\/[^:\s'"/@]+:(?!\*|…|<|\$\{|password@|pass@|\.\.\.)[^@\s'"]{6,}@/i,
 ]
-const raw = JSON.stringify(doc)
-for (const re of SECRET_RES) { const m = raw.match(re); if (m) err('$', `possible unredacted secret in report (pattern ${re.source.slice(0, 40)}…): redact to the first 4 chars + "…"`) }
+// Provider patterns from the rule packs (scripts/rules/*.mjs, `secret: true`) are added here, so a key format the
+// scanner learns is refused in every report artifact too. Rules with a value group (generic assignments) are skipped:
+// they need the scanner's placeholder logic and would flag redacted evidence.
+for (const r of await loadRulePacks()) if (r.secret && !r.valueGroup) SECRET_RES.push(r.re)
+const secretHits = (text) => SECRET_RES.filter(re => re.test(text))
+for (const re of secretHits(JSON.stringify(doc))) err('$', `possible unredacted secret in report (pattern ${re.source.slice(0, 40)}…): redact to the first 4 chars + "…"`)
+// The coverage ledger is a report artifact too: unit evidence and notes quote source lines, so it can leak the same keys.
+if (ledgerRaw !== null) for (const re of secretHits(ledgerRaw)) err('$ledger', `possible unredacted secret in coverage ledger (pattern ${re.source.slice(0, 40)}…): redact to the first 4 chars + "…"`)
 
 // ---------- REPORT.md consistency (optional) ----------
 if (args.report) {
@@ -209,7 +218,7 @@ if (args.report) {
       if (saysReady && blocking.length) err('REPORT.md', `release decision says ready while ${blocking.length} critical/high finding(s) are open: ${blocking.map(f => f.id).join(', ')}`)
       for (const f of blocking) if (!decision[2].includes(f.id)) warn('REPORT.md', `blocking finding ${f.id} is not listed in the release decision`)
     }
-    for (const re of SECRET_RES) if (re.test(md)) err('REPORT.md', `possible unredacted secret (pattern ${re.source.slice(0, 40)}…)`)
+    for (const re of secretHits(md)) err('REPORT.md', `possible unredacted secret (pattern ${re.source.slice(0, 40)}…)`)
   }
 }
 

@@ -224,6 +224,31 @@ test('secret leakage is caught in findings and REPORT.md', () => {
   assert.equal(run(ok).code, 0)
 })
 
+test('secret leakage is caught in the coverage ledger too', () => {
+  const fake = 'AKIA' + 'ABCDEFGHIJKLMNOP'
+  const L = baseLedger(); L.units[0].evidence = [`read config.js: const k = "${fake}"`]
+  assert.match(errText(run(baseDoc(), { ledger: L })), /\$ledger: possible unredacted secret in coverage ledger/)
+  const clean = baseLedger(); clean.units[0].evidence = ['read config.js: const k = "AKIA…(20 chars)"']
+  assert.equal(run(baseDoc(), { ledger: clean }).code, 0)
+})
+
+test('provider key patterns from the rule packs are refused in report artifacts', () => {
+  const ids = CONTROLS.map(c => c.id).join(' ')
+  const keys = {
+    resend: 're_' + 'Ab12Cd34_AbCdEfGhIjKlMnOpQrStUvWxYz',
+    sendgrid: 'SG.' + 'abcdefghijklmnopqrstuv.AbCdEfGhIjKlMnOpQrStUvWxYzabcdefghij0123456789',
+    supabase: 'sb_secret_' + 'abcdefghijklmnopqrstuvwx',
+    webhook: 'whsec_' + 'AbCdEfGhIjKlMnOpQrStUvWxYz12345',
+  }
+  for (const [name, key] of Object.entries(keys)) {
+    const d = baseDoc(); d.findings[0].evidence = `key ${key} in lib/mail.ts`
+    assert.match(errText(run(d)), /possible unredacted secret in report/, `${name} in findings.json`)
+    const L = baseLedger(); L.units[0].evidence = [`saw ${key}`]
+    assert.match(errText(run(baseDoc(), { ledger: L })), /secret in coverage ledger/, `${name} in ledger`)
+    assert.match(errText(run(baseDoc(), { report: `SH-001 ${ids} ${key}` })), /REPORT.md: possible unredacted secret/, `${name} in REPORT.md`)
+  }
+})
+
 test('REPORT.md must mention every finding and control; incomplete runs say so up front; stdin works', () => {
   const ids = CONTROLS.map(c => c.id).join(' ')
   assert.match(errText(run(baseDoc(), { report: ids })), /finding SH-001 is not mentioned/)
