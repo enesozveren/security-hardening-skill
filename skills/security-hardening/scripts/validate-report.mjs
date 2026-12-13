@@ -175,6 +175,51 @@ for (const r of rejected) {
   for (const k of ['second', 'arbiter']) if (rc[k]?.method === 'parent' && !noSubagents) err(p, `rejection_check.${k} done by "parent" — the rejection check needs fresh agents (if sub-agents cannot be started here, say so in run.limitations)`)
 }
 for (const [id, n] of batchSizes) if (n > 6) err(`batch ${id}`, `${n} candidates in one batch — a batched verifier sees at most 6`)
+
+// Confirmation sampling (batched mode): a rubber-stamping batch produces no rejections, so the rejection check never runs.
+const cs = run.confirmation_sampling
+const openOr = (p, msg) => complete ? err(p, msg) : warn(p, `${msg} (incomplete run)`)
+if (verificationMode === 'batched' && !cs) err('$.run', 'batched verification requires run.confirmation_sampling (references/PROCESS.md, Confirmation sampling)')
+if (verificationMode !== 'batched' && cs) err('$.run.confirmation_sampling', 'confirmation sampling only exists in batched mode')
+if (cs && verificationMode === 'batched') {
+  const p = '$.run.confirmation_sampling'
+  const knownFps = new Set([...findings.map(f => f.fingerprint), ...rejected.map(r => r.fingerprint)])
+  const nBatch = Number.isInteger(cs.batched_candidates) ? cs.batched_candidates : 0
+  const nRej = Number.isInteger(cs.batched_rejections) ? cs.batched_rejections : 0
+  const sample = Array.isArray(cs.sample) ? cs.sample : [], changed = Array.isArray(cs.changed) ? cs.changed : []
+  if (nRej > nBatch) err(p, `batched_rejections (${nRej}) exceeds batched_candidates (${nBatch})`)
+  const tagged = new Set([...findings.filter(f => f.verification?.batch || f.verification?.rejection_check?.first_batch).map(f => f.fingerprint), ...rejected.filter(r => r.batch).map(r => r.fingerprint)])
+  if (nBatch < tagged.size) warn(p, `batched_candidates is ${nBatch} but ${tagged.size} candidates carry a batch id`)
+  if (nBatch >= 20 && nRej === 0 && cs.triggered !== true) err(p, `0 of ${nBatch} batched candidates were rejected — confirmation sampling must run (triggered: true, sample re-verified singly)`)
+  if (cs.triggered) {
+    const eligible = Math.max(0, nBatch - nRej)
+    const need = Math.min(eligible, Math.max(3, Math.ceil(0.15 * eligible)))
+    if (sample.length < need) openOr(p, `sample has ${sample.length} candidate(s); at least ${need} needed (max(3, 15 %) of ${eligible} batched candidates not rejected)`)
+  }
+  for (const fp of sample) if (!knownFps.has(fp)) err(p, `sample references unknown fingerprint ${fp}`)
+  for (const fp of changed) if (!sample.includes(fp)) err(p, `changed fingerprint ${fp} is not in the sample`)
+  if (changed.length && cs.escalated !== true) err(p, `${changed.length} sampled verdict(s) changed — every batched confirmation must be re-verified singly (escalated: true)`)
+  const byFp = new Map(findings.map(f => [f.fingerprint, f]))
+  for (const fp of sample) { const f = byFp.get(fp); if (f && !f.verification?.single_recheck) openOr(`finding ${f.id}`, 'sampled for confirmation sampling but has no verification.single_recheck') }
+  if (cs.escalated) for (const f of findings) if (f.verification?.batch && !f.verification?.single_recheck) openOr(`finding ${f.id}`, 'confirmation sampling escalated: this batched finding needs verification.single_recheck')
+}
+for (const f of findings) {
+  const sr = f.verification?.single_recheck
+  if (!sr) continue
+  if (verificationMode !== 'batched') err(`finding ${f.id}`, 'verification.single_recheck only exists in batched mode')
+  if (sr.verdict === 'rejected') err(`finding ${f.id}`, 'verification.single_recheck rejected it — a single rejection goes through the rejection check; it is not a finding unless the arbiter overturns it')
+  if (sr.method === 'parent' && !noSubagents) err(`finding ${f.id}`, 'verification.single_recheck done by "parent" — needs a fresh agent (if sub-agents cannot be started here, say so in run.limitations)')
+}
+
+// Dismissed-signal sampling totals (per control in the ledger's signal_triage).
+const ss = run.signal_sampling
+if (ss) {
+  const p = '$.run.signal_sampling'
+  if (ss.sampled > ss.dismissed) err(p, `sampled (${ss.sampled}) exceeds dismissed (${ss.dismissed})`)
+  if (ss.sample_candidates > ss.sampled) err(p, `sample_candidates (${ss.sample_candidates}) exceeds sampled (${ss.sampled})`)
+  if (ss.sample_candidates > 0 && !(ss.reopened_controls || []).length) err(p, 'the sample turned up candidates — reopen their controls (reopened_controls) and triage their dismissed signals again')
+  if (ss.dismissed > 0 && ss.sampled === 0) openOr(p, `${ss.dismissed} dismissed signal(s) and none sampled — a random sample per control goes to a fresh signal re-checker`)
+}
 if (run.agents) {
   const seconds = rejected.filter(r => r.rejection_check?.second).length + rcCounts.overturned
   const arbiters = rejected.filter(r => r.rejection_check?.arbiter).length + rcCounts.overturned
@@ -189,7 +234,7 @@ for (const f of findings) if (f.fix?.status === 'owner-action' && !(doc.owner_ac
 for (const c of controls) if (c.status === 'needs-verification' && !(doc.needs_verification || []).some(n => n.control === c.id)) warn(`control ${c.id}`, 'needs-verification status without a needs_verification entry')
 if (run.run_status === 'incomplete' && !run.incomplete_reason) err('$.run', 'run_status "incomplete" requires incomplete_reason')
 if (run.run_status === 'complete' && run.incomplete_reason) err('$.run', 'incomplete_reason set on a complete run')
-if (run.budget && run.agents) { const used = ['hunters', 'critics', 'verifiers', 'rejection_checkers', 'arbiters'].reduce((n, k) => n + (run.agents[k] || 0), 0); if (used > run.budget) err('$.run.agents', `${used} agent invocations exceed budget ${run.budget}`) }
+if (run.budget && run.agents) { const used = ['hunters', 'critics', 'verifiers', 'rejection_checkers', 'arbiters', 'signal_checkers'].reduce((n, k) => n + (run.agents[k] || 0), 0); if (used > run.budget) err('$.run.agents', `${used} agent invocations exceed budget ${run.budget}`) }
 if (mode === 'harden' && findings.some(f => f.fix?.status === 'fixed') && run.sandbox?.kind === 'not-needed') err('$.run.sandbox', 'harden mode with fixes: record how target code was (or was not) run — "not-needed" is only for runs that execute no target code')
 
 // ---------- coverage ledger (optional) ----------
@@ -226,6 +271,33 @@ if (args.ledger) {
     if (profile === 'quick' && waves.length > 1) warn('$ledger.waves', 'quick profile runs exactly one hunting wave; record later discoveries as deferred units')
     const critics = waves.filter(w => w.critic).length
     if (run.agents && run.agents.critics !== undefined && run.agents.critics < critics) warn('$.run.agents.critics', `fewer critics (${run.agents.critics}) than waves with a critic pass (${critics})`)
+  }
+  // dismissed-signal sampling per control
+  const tri = Array.isArray(L.signal_triage) ? L.signal_triage : null
+  if (ss && ss.dismissed > 0 && !tri) err('$ledger', `run.signal_sampling counts ${ss.dismissed} dismissed signal(s) but the ledger has no signal_triage`)
+  if (tri) {
+    const seenC = new Set()
+    const sum = { dismissed: 0, sampled: 0, sample_candidates: 0 }
+    for (const t of tri) {
+      const p = `$ledger.signal_triage ${t.control}`
+      if (seenC.has(t.control)) err(p, 'duplicate control'); seenC.add(t.control)
+      for (const k of Object.keys(sum)) sum[k] += Number.isInteger(t[k]) ? t[k] : 0
+      if (t.sampled > t.dismissed) err(p, `sampled (${t.sampled}) exceeds dismissed (${t.dismissed})`)
+      if (t.sample_candidates > t.sampled) err(p, `sample_candidates (${t.sample_candidates}) exceeds sampled (${t.sampled})`)
+      if (t.sample_candidates > 0 && t.reopened !== true) err(p, 'the sample turned up a candidate — reopen the control (reopened: true) and triage its dismissed signals again')
+      const need = Math.min(t.dismissed, Math.max(3, Math.ceil(0.05 * t.dismissed)))
+      if (t.sampled < need) {
+        if (complete) err(p, `${t.sampled} of ${t.dismissed} dismissed signals sampled; at least ${need} needed (max(3, 5 %))`)
+        else if (!t.reason || t.reason.length < 10) err(p, `sample below the rule (${t.sampled} of ${need}) needs a reason`)
+        else warn(p, `sample below the rule (${t.sampled} of ${need}) in an incomplete run`)
+      }
+    }
+    if (ss) {
+      for (const k of Object.keys(sum)) if (sum[k] !== ss[k]) err('$.run.signal_sampling', `${k} is ${ss[k]} but the ledger's signal_triage adds up to ${sum[k]}`)
+      const reopenedL = tri.filter(t => t.reopened).map(t => t.control).sort().join(',')
+      const reopenedR = [...(ss.reopened_controls || [])].sort().join(',')
+      if (reopenedL !== reopenedR) err('$.run.signal_sampling.reopened_controls', `[${reopenedR}] differs from the ledger's reopened controls [${reopenedL}]`)
+    }
   }
   const knownUnitIds = new Set(units.map(u => u.id))
   for (const w of waves) for (const id of w.critic?.added_units || []) if (!knownUnitIds.has(id)) err(`$ledger.waves[${w.n}]`, `critic added unknown unit ${id}`)
@@ -274,6 +346,8 @@ if (args.report) {
       if (!sec) err('REPORT.md', `${uncheckedRejections.length} rejection(s) not second-checked, but no "Rejections not second-checked" / "İkinci kontrolden geçmemiş retler" section`)
       else for (const fp of uncheckedRejections) if (!sec[2].includes(fp)) err('REPORT.md', `rejection ${fp} is not second-checked and not listed in the "Rejections not second-checked" section`)
     }
+    if (ss && ss.dismissed > 0 && !/dismissed signal|elenen sinyal/i.test(md)) warn('REPORT.md', 'coverage section does not state the dismissed-signal sampling (n dismissed · n sampled · n candidates from the sample)')
+    if (cs?.triggered && !/confirmation sampl|onay örnekle|onay ornekle/i.test(md)) warn('REPORT.md', 'confirmation sampling ran but the report does not mention it')
     for (const re of secretHits(md)) err('REPORT.md', `possible unredacted secret (pattern ${re.source.slice(0, 40)}…)`)
   }
 }
@@ -282,7 +356,7 @@ if (args.report) {
 const counts = {}
 for (const f of findings) { const k = `${f.severity}${OPEN(f) ? '' : ' (fixed)'}`; counts[k] = (counts[k] || 0) + 1 }
 const statusCounts = controls.reduce((a, c) => (a[c.status] = (a[c.status] || 0) + 1, a), {})
-const out = { script_version: SCRIPT_VERSION, valid: errors.length === 0, errors, warnings, summary: { controls: statusCounts, findings: counts, total_findings: findings.length, rejected_candidates: rejected.length, verification: verificationMode, rejection_check: rcCounts, ledger: ledgerSummary } }
+const out = { script_version: SCRIPT_VERSION, valid: errors.length === 0, errors, warnings, summary: { controls: statusCounts, findings: counts, total_findings: findings.length, rejected_candidates: rejected.length, verification: verificationMode, rejection_check: rcCounts, confirmation_sampling: cs || null, signal_sampling: ss || null, ledger: ledgerSummary } }
 if (args.json) { console.log(JSON.stringify(out, null, 2)) } else {
   console.log(errors.length ? `INVALID — ${errors.length} error(s)` : 'VALID')
   for (const e of errors) console.log(`  ✗ ${e}`)

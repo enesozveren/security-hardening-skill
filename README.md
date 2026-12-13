@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="version" src="https://img.shields.io/badge/version-1.3.0-3fd0c9?style=flat-square">
   <img alt="controls" src="https://img.shields.io/badge/controls-37-3fd0c9?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-888%20passing-2ea043?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-903%20passing-2ea043?style=flat-square">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A518-5b7290?style=flat-square">
   <img alt="dependencies" src="https://img.shields.io/badge/npm%20dependencies-0-5b7290?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-5b7290?style=flat-square">
@@ -34,7 +34,7 @@
 
 AI coding tools ship features fast, and the screen never shows what is missing: an endpoint that returns anyone's order, a price the browser can change, a key in the client bundle, a Supabase table without row-level security. This skill looks for exactly that, and it does not stop at pointing:
 
-- **37 controls, 300+ tested rules.** Not a prompt with a checklist: every detection rule ships with safe and unsafe examples, and 888 tests keep them honest. Each control has pass criteria, false-positive traps and fix patterns.
+- **37 controls, 300+ tested rules.** Not a prompt with a checklist: every detection rule ships with safe and unsafe examples, and 903 tests keep them honest. Each control has pass criteria, false-positive traps and fix patterns.
 - **Every required defense, not only exploits.** A missing rate limit, CSRF token or backup policy is reported too — labelled `missing-control` or `hardening`, never dressed up as a critical bug.
 - **Proof, not opinions.** Every finding points to `file:line`, names who can exploit it, and survives an independent agent that tries to refute it. A rejection is never one agent's word: a second fresh agent re-checks it, and an arbiter decides when they disagree. A coverage ledger records what was examined, so "nothing found" never hides "nothing looked at".
 - **It fixes, then proves the fix.** In harden mode it applies the smallest safe change, runs your tests in a no-network Docker sandbox, adds a regression test, and re-scores. What only you can do — rotate a leaked key, close a public bucket — comes back as an exact owner-action list.
@@ -116,7 +116,7 @@ flowchart TD
 3. **Signals** (`scan.mjs`) — rule packs for all 37 controls, each rule shipped with safe and unsafe examples that the test suite runs; offline supply-chain checks (typosquat candidates, lockfile sources and integrity, install scripts, unused packages); sensitive files in published folders; `--history` for secrets anywhere in git history.
 4. **Coverage ledger** — what was examined, by which agent, and what was deferred or out of scope, so "nothing found" never hides "nothing looked at".
 5. **Hunting waves + critic** — hunter agents per control group return structured candidates; a critic looks for surfaces nobody examined; repeat until clean.
-6. **Independent verification** — every candidate goes to a fresh agent that sees the claim but not the hunter's reasoning. **Rejection check:** every rejection goes to a second fresh agent that sees only the claim; if the two disagree, an arbiter reads both traces and decides from source. A real vulnerability is never left in the report as "rejected" on one agent's word. Upheld rejections are kept with the reason so the next run does not re-report them. To cut cost, `batched` verification lets one agent check up to 6 medium/low/info candidates of one control group; critical and high are always checked one by one, and the rejection check still runs one by one.
+6. **Independent verification** — every candidate goes to a fresh agent that sees the claim but not the hunter's reasoning. **Rejection check:** every rejection goes to a second fresh agent that sees only the claim; if the two disagree, an arbiter reads both traces and decides from source. A real vulnerability is never left in the report as "rejected" on one agent's word. Upheld rejections are kept with the reason so the next run does not re-report them. To cut cost, `batched` verification lets one agent check up to 6 medium/low/info candidates of one control group; critical and high are always checked one by one, and the rejection check still runs one by one. When batches reject nothing, a random sample of their confirmations is re-verified singly. A random sample of the scan signals hunters dismissed goes to a fresh agent too, so "it was only noise" is checked as well.
 7. **Report** — validated JSON first, then `REPORT.md` with a release decision a non-technical owner can act on.
 8. **Fix & verify** (harden) — smallest change at the right layer; behaviour-sensitive changes (CSP, CORS origins, rate limits) in safe form; tests in the sandbox; independent re-check; before → after scorecard.
 </details>

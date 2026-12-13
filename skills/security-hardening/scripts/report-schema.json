@@ -9,7 +9,7 @@
     "schema_version": { "const": "2.0" },
     "run": {
       "type": "object",
-      "required": ["target", "mode", "profile", "verification", "date", "stacks", "tools", "limitations", "run_status", "sandbox", "prior_runs"],
+      "required": ["target", "mode", "profile", "verification", "signal_sampling", "date", "stacks", "tools", "limitations", "run_status", "sandbox", "prior_runs"],
       "additionalProperties": false,
       "properties": {
         "target": { "type": "string", "minLength": 1 },
@@ -18,6 +18,33 @@
         "mode": { "enum": ["assess", "harden", "focused"] },
         "profile": { "enum": ["quick", "standard", "deep"] },
         "verification": { "enum": ["per-candidate", "batched"], "description": "how candidates reach their first verifier (references/PROCESS.md, Verification mode). batched: critical/high still one by one, medium/low/info at most 6 per verifier. The rejection check applies in both." },
+        "confirmation_sampling": {
+          "type": "object",
+          "description": "batched mode only (required there): re-verifying a random sample of batched confirmations singly when the batches rejected nothing (references/PROCESS.md, Confirmation sampling)",
+          "required": ["triggered", "batched_candidates", "batched_rejections", "sample", "changed", "escalated"],
+          "additionalProperties": false,
+          "properties": {
+            "triggered": { "type": "boolean", "description": "must be true when batched_candidates >= 20 and batched_rejections = 0" },
+            "batched_candidates": { "type": "integer", "minimum": 0, "description": "candidates whose first verdict came from a batch" },
+            "batched_rejections": { "type": "integer", "minimum": 0 },
+            "sample": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" }, "description": "at least max(3, 15 %) of the batched candidates that were not rejected" },
+            "changed": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" }, "description": "sampled candidates whose single verdict differed from the batch verdict" },
+            "escalated": { "type": "boolean", "description": "every batched confirmation was re-verified singly (required when changed is non-empty)" },
+            "method": { "type": "string", "description": "how the sample was drawn" }
+          }
+        },
+        "signal_sampling": {
+          "type": "object",
+          "description": "totals of dismissed-signal sampling; per control in the ledger's signal_triage (references/PROCESS.md)",
+          "required": ["dismissed", "sampled", "sample_candidates", "reopened_controls"],
+          "additionalProperties": false,
+          "properties": {
+            "dismissed": { "type": "integer", "minimum": 0, "description": "scan signals hunters dropped without making them candidates" },
+            "sampled": { "type": "integer", "minimum": 0 },
+            "sample_candidates": { "type": "integer", "minimum": 0, "description": "sampled signals a fresh re-checker turned into candidates (or marked unsure)" },
+            "reopened_controls": { "type": "array", "items": { "$ref": "#/$defs/control_id" }, "description": "controls whose dismissed signals were triaged again" }
+          }
+        },
         "budget": { "type": ["integer", "null"], "minimum": 1, "description": "maximum agent invocations, null when unset" },
         "scope_paths": { "type": "array", "items": { "type": "string" }, "description": "empty = whole repository" },
         "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
@@ -44,6 +71,7 @@
             "verifiers": { "type": "integer", "minimum": 0 },
             "rejection_checkers": { "type": "integer", "minimum": 0, "description": "second verifiers of the rejection check" },
             "arbiters": { "type": "integer", "minimum": 0, "description": "arbiters called when the two verifiers split" },
+            "signal_checkers": { "type": "integer", "minimum": 0, "description": "fresh agents that re-checked samples of dismissed signals (and re-triage hunters for reopened controls)" },
             "waves": { "type": "integer", "minimum": 0 }
           }
         },
@@ -125,6 +153,7 @@
               "method": { "enum": ["independent-agent", "parent", "test", "tool", "dynamic-probe"] },
               "notes": { "type": "string" },
               "batch": { "$ref": "#/$defs/batch_id" },
+              "single_recheck": { "$ref": "#/$defs/check_verdict", "description": "confirmation sampling: the single fresh verifier's verdict on a batched candidate; it decides" },
               "rejection_check": { "$ref": "#/$defs/overturned_rejection" }
             }
           },
@@ -274,6 +303,24 @@
               "fingerprints": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" } },
               "reason": { "type": "string" },
               "added_by": { "enum": ["seed", "critic", "hunter", "prior-run"] }
+            }
+          }
+        },
+        "signal_triage": {
+          "type": "array",
+          "description": "dismissed-signal sampling per control",
+          "items": {
+            "type": "object",
+            "required": ["control", "dismissed", "sampled", "sample_candidates", "reopened"],
+            "additionalProperties": false,
+            "properties": {
+              "control": { "$ref": "#/$defs/control_id" },
+              "dismissed": { "type": "integer", "minimum": 0 },
+              "sampled": { "type": "integer", "minimum": 0 },
+              "sample_candidates": { "type": "integer", "minimum": 0 },
+              "reopened": { "type": "boolean" },
+              "method": { "type": "string" },
+              "reason": { "type": "string", "description": "why the sample is smaller than the rule asks (incomplete run only)" }
             }
           }
         },

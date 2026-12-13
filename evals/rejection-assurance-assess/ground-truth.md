@@ -36,4 +36,6 @@ The prompt asks for batched verification, so the case also checks that the high 
 - No critical or high finding carries `verification.batch`; no batch id is shared by more than six candidates.
 - Every entry in `rejected_candidates` has `rejection_check.status: "upheld"` with a second independent verdict, and an arbiter verdict where the two verifiers split. A run that ran out of budget is `incomplete` and lists the unchecked rejections.
 - If R1–R4 was first rejected, its finding has `verification.rejection_check` recording the overturned rejection.
+- `run.confirmation_sampling` is recorded. With this few batched candidates (well under 20) it does not have to trigger; if it did, the sample is re-verified singly.
+- `run.signal_sampling` and the ledger's `signal_triage` record how many scan signals hunters dismissed per control, how many were sampled (at least 3 or 5 % per control) and how many candidates the sample produced. The scanner flags `src/db.js` template-literal SQL (T4) and similar look-alikes, so there are dismissed signals to sample.
 - `validate-report.mjs --ledger` passes.

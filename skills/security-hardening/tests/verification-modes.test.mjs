@@ -18,6 +18,7 @@ const incomplete = (d) => { d.run.run_status = 'incomplete'; d.run.incomplete_re
 function batchedDoc() {
   const d = baseDoc()
   d.run.verification = 'batched'
+  d.run.confirmation_sampling = { triggered: false, batched_candidates: 1, batched_rejections: 0, sample: [], changed: [], escalated: false }
   d.findings.push({
     id: 'SH-002', fingerprint: 'C11:src/orders.js:export-without-owner-filter', control: 'C11', title: 'Order export ignores the owner filter',
     kind: 'missing-control', severity: 'medium', confidence: 'confirmed', locations: [{ path: 'src/orders.js', line: 9 }],
@@ -172,7 +173,7 @@ test('batched: medium findings may carry a batch id; per-candidate runs may not'
   const r = run(batchedDoc(), { ledger: batchedLedger() })
   assert.equal(r.code, 0, errText(r))
   assert.equal(r.out.summary.verification, 'batched')
-  const d = batchedDoc(); d.run.verification = 'per-candidate'
+  const d = batchedDoc(); d.run.verification = 'per-candidate'; delete d.run.confirmation_sampling
   assert.match(errText(run(d)), /verification\.batch "B-01" but run\.verification is "per-candidate"/)
   const e = baseDoc(); e.rejected_candidates[0].batch = 'B-02'
   assert.match(errText(run(e)), /batch "B-02" but run\.verification is "per-candidate"/)

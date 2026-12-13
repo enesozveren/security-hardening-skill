@@ -22,6 +22,7 @@ export function baseDoc() {
     run: {
       target: '/tmp/app', commit: null, dirty: null, mode: 'assess', profile: 'standard', budget: null, scope_paths: [],
       verification: 'per-candidate',
+      signal_sampling: { dismissed: 0, sampled: 0, sample_candidates: 0, reopened_controls: [] },
       date: '2026-12-01', stacks: ['node'], tools: [{ name: 'scan.mjs', status: 'ran' }], limitations: [],
       agents: { hunters: 2, critics: 2, verifiers: 1, waves: 1 },
       sandbox: { kind: 'not-needed' }, prior_runs: [], run_status: 'complete',

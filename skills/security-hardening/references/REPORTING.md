@@ -26,7 +26,8 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
       { "name": "scan.mjs", "status": "ran" },
       { "name": "npm audit", "status": "unavailable", "note": "no lockfile" }
     ],
-    "agents": { "hunters": 6, "critics": 2, "verifiers": 9, "rejection_checkers": 1, "arbiters": 0, "waves": 1 },
+    "agents": { "hunters": 6, "critics": 2, "verifiers": 9, "rejection_checkers": 1, "arbiters": 0, "signal_checkers": 3, "waves": 1 },
+    "signal_sampling": { "dismissed": 112, "sampled": 14, "sample_candidates": 0, "reopened_controls": [] },
     "sandbox": { "kind": "docker", "image": "node:20-bookworm-slim", "network": "none", "limits": "2 CPU, 2 GiB, 512 pids, 15 min" },
     "prior_runs": [".security-hardening/run-20261115-1030/findings.json"],
     "run_status": "complete",
@@ -121,13 +122,17 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
 
 **Verification mode**
 - `run.verification` ∈ `per-candidate | batched` (required). Default `per-candidate`.
+- `batched` requires `run.confirmation_sampling` (and `per-candidate` forbids it):
+  `{ "triggered": true, "batched_candidates": 24, "batched_rejections": 0, "sample": ["C10:…", "C15:…", "C29:…", "C31:…"], "changed": [], "escalated": false, "method": "sha256(fingerprint + run date), lowest 4" }`.
+  `triggered` must be true when `batched_candidates` ≥ 20 and `batched_rejections` = 0. The sample holds at least max(3, ⌈15 % × eligible⌉) fingerprints (eligible = batched candidates not rejected; all of them when fewer). `changed` ⊆ `sample`; a non-empty `changed` requires `escalated: true`. Every sampled finding, and with `escalated` every batched finding, carries `verification.single_recheck: { verdict, method, evidence }` (in a complete run; an incomplete run may leave some open and says so). `incomplete_reason` explains a sample or escalation that did not finish.
 - `batched`: the batch id (`B-01`, …) of a candidate's first verifier goes into `verification.batch` (findings) or `batch` (rejected candidates). A batch holds at most 6 candidates. A critical or high finding never carries a batch id — it was verified singly (directly, or after a batched verdict raised it). Batch ids in a `per-candidate` run are an error.
 - `fixed_since_prior`: findings from a prior run whose fingerprint no longer applies, with evidence that the root cause is gone (not merely that nobody looked).
 
 **Run**
 - `run_status: "incomplete"` + `incomplete_reason` whenever the process could not finish (budget exhausted, verification not possible, critic never clean in standard/deep). An incomplete report says so in its first lines.
 - `sandbox.kind`: `docker` (target code ran in the sandbox), `unsandboxed-with-consent` (the user approved running it on the host), `none-target-code-not-run` (no sandbox and no consent: nothing of the target was executed), `not-needed` (no target code had to run — assess runs that only read source).
-- `agents` counts invocations (`rejection_checkers` and `arbiters` separately); with a `budget` the total of all five must not exceed it.
+- `agents` counts invocations (`rejection_checkers`, `arbiters` and `signal_checkers` separately); with a `budget` the total of all of them must not exceed it.
+- `signal_sampling` (required): totals of dismissed-signal sampling — `dismissed` (scan signals hunters dropped without making them candidates), `sampled`, `sample_candidates` (sampled signals the re-checker turned into candidates or marked unsure), `reopened_controls` (controls whose dismissed signals were triaged again). With `--ledger` the totals must equal the ledger's `signal_triage` rows. A run without scan signals records zeros.
 
 ### coverage-ledger.json
 
@@ -146,6 +151,8 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
   "waves": [ { "n": 1, "hunters": 6, "critic": { "result": "clean", "added_units": ["U-014"] } } ]
 }
 ```
+
+`signal_triage` (one row per control with dismissed signals): `{ "control": "C05", "dismissed": 41, "sampled": 3, "sample_candidates": 0, "reopened": false, "method": "…" }`. In a complete run `sampled` ≥ min(dismissed, max(3, ⌈5 % × dismissed⌉)); `sample_candidates` > 0 requires `reopened: true`; a shortfall needs a `reason` and an incomplete run.
 
 Rules: units are `control × surface`; statuses `planned → assigned → covered | candidate | deferred | blocked | out-of-scope`. A complete run leaves no `planned`, `assigned` or `candidate` unit. `deferred`, `blocked`, `out-of-scope` need a reason. `covered` needs evidence and an owner. Every control reported `pass`/`partial`/`fail` has at least one covered unit, and every finding's fingerprint is linked to a unit. In `standard` and `deep` the last critic pass is `clean`.
 
@@ -234,7 +241,9 @@ Plus: new dependencies added, env variables introduced (also in .env.example), c
 Only in an incomplete run with `rejection_check` missing or `pending` (Turkish heading: "İkinci kontrolden geçmemiş retler"). One row per fingerprint with the first verifier's reason and why the check did not run. Say plainly that these are not settled: one verifier rejected them, nobody re-checked. The next run verifies them again. The validator fails the report if this section or one of the fingerprints is missing.
 
 ## Coverage and limitations
-- Profile, verification mode, waves, agents used (hunters / critics / verifiers / rejection checkers / arbiters), budget. Rejection check: n upheld · n overturned · n not checked.
+- Profile, verification mode, waves, agents used (hunters / critics / verifiers / rejection checkers / arbiters / signal checkers), budget. Rejection check: n upheld · n overturned · n not checked.
+- Dismissed signals (Turkish: "Elenen sinyaller"): n dismissed · n sampled · n candidates from the sample, and which controls were reopened.
+- Batched mode: confirmation sampling — triggered or not (n batched candidates, n rejected), sample size, changed verdicts, escalated or not.
 - Ledger summary: units covered / deferred / blocked / out-of-scope, with the reasons for anything not covered.
 - Entry points examined: n (list or appendix), tools run / unavailable, sandbox, areas not reviewed, assumptions.
 - This assessment covers the controls listed; it is not a guarantee that no other vulnerabilities exist.
