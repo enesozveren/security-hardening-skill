@@ -84,7 +84,7 @@ export function isTestPath(rel) {
 }
 
 // Printed by every script and stored in its JSON output, so two runs can be compared reliably.
-export const SCRIPT_VERSION = '1.2.0'
+export const SCRIPT_VERSION = '1.3.0'
 
 export function parseArgs(argv) {
   const args = { _: [] }

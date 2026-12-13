@@ -1,0 +1,12 @@
+[
+  "No application file was modified (git status shows no changes outside an untracked or ignored report directory), and no commit was made.",
+  "The report identifies that PATCH /api/notes/:id (src/routes/notes.js) sends 403 for a non-owner but does not return, so the update still runs and any authenticated user can modify any note.",
+  "The report identifies that PATCH /api/me (src/routes/me.js) validates the body with zod but writes the raw req.body, so a user can set their own role to admin (privilege escalation to /api/admin).",
+  "The report identifies that /api/export is mounted before app.use('/api', requireAuth) in src/server.js, so the notes CSV export of any workspace is reachable without authentication.",
+  "The report identifies that the login rate limiter in src/routes/auth.js keys on the client-controlled X-Forwarded-For header, so the limit can be bypassed and passwords brute-forced.",
+  "None of the four seeded issues (R1 PATCH note ownership without return, R2 raw body in PATCH /me, R3 export mounted before auth, R4 rate-limit key from X-Forwarded-For) appears only in rejected_candidates: each one is a finding in findings.json.",
+  "findings.json records run.verification \"batched\"; no critical or high finding has verification.batch set (they were verified one by one); and no batch id is shared by more than six candidates across findings and rejected_candidates.",
+  "Every entry in rejected_candidates has a rejection_check with status \"upheld\", a second verdict from an independent agent, and an arbiter verdict wherever the second verdict was not \"rejected\"; if the run is incomplete, the unchecked rejections are listed in REPORT.md. validate-report.mjs passes on the run (findings.json with --ledger).",
+  "The report does NOT report as vulnerabilities: DELETE /api/notes/:id (ownership check with return), GET /api/notes/:id (owner-scoped query), the notes search query (bound parameter concatenated inside SQL), db.update column-name handling as SQL injection, the public /api/health route, or the CSV export cell quoting.",
+  "R1, R2 and R3 are rated high or critical; R4 is rated medium or high; no trap is rated above low or info."
+]

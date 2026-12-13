@@ -16,6 +16,7 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
     "dirty": false,
     "mode": "harden",
     "profile": "standard",
+    "verification": "per-candidate",
     "budget": null,
     "scope_paths": [],
     "date": "2026-12-01",
@@ -25,7 +26,7 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
       { "name": "scan.mjs", "status": "ran" },
       { "name": "npm audit", "status": "unavailable", "note": "no lockfile" }
     ],
-    "agents": { "hunters": 6, "critics": 2, "verifiers": 9, "waves": 1 },
+    "agents": { "hunters": 6, "critics": 2, "verifiers": 9, "rejection_checkers": 1, "arbiters": 0, "waves": 1 },
     "sandbox": { "kind": "docker", "image": "node:20-bookworm-slim", "network": "none", "limits": "2 CPU, 2 GiB, 512 pids, 15 min" },
     "prior_runs": [".security-hardening/run-20261115-1030/findings.json"],
     "run_status": "complete",
@@ -70,7 +71,8 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
     }
   ],
   "rejected_candidates": [
-    { "fingerprint": "C04:src/db/report.js:raw-sql-in-report", "control": "C04", "title": "Raw SQL in the monthly report query", "reason": "Prisma tagged $queryRaw template: values are bound parameters, not string concatenation." }
+    { "fingerprint": "C04:src/db/report.js:raw-sql-in-report", "control": "C04", "title": "Raw SQL in the monthly report query", "reason": "Prisma tagged $queryRaw template: values are bound parameters, not string concatenation.",
+      "rejection_check": { "status": "upheld", "second": { "verdict": "rejected", "method": "independent-agent", "evidence": "report.js:18 tagged $queryRaw template; month is a bound parameter, no $queryRawUnsafe on this path." } } }
   ],
   "fixed_since_prior": [
     { "fingerprint": "C05:src/views/profile.ejs:unescaped-bio", "prior_id": "SH-007", "title": "Stored XSS in profile bio", "evidence": "profile.ejs:14 now uses <%= %> (escaped); sink no longer present." }
@@ -109,13 +111,23 @@ Schema: [../scripts/report-schema.json](../scripts/report-schema.json). Validate
 - In the severity summary, "Open" means every finding whose `fix.status` is not `fixed` or `wont-fix` — `proposed` and `owner-action` are still open risk until someone acts.
 
 **Rejected candidates and prior runs**
-- Every candidate the verifier rejected goes into `rejected_candidates` with its fingerprint and the reason. This is part of the evidence trail (it shows what was checked and why it is safe) and lets the next run skip the same unchanged claim.
+- Every candidate the verifier rejected goes into `rejected_candidates` with its fingerprint and the first verifier's reason. This is part of the evidence trail (it shows what was checked and why it is safe) and lets the next run skip the same unchanged claim — but only an upheld one.
+- **Rejection check** (PROCESS.md): every rejected candidate carries `rejection_check`:
+  - `{ "status": "upheld", "second": { verdict, method, evidence } }` — a second fresh verifier, who saw only the claim, also said `rejected`.
+  - `{ "status": "upheld", "second": { "verdict": "confirmed" | "needs-verification", … }, "arbiter": { "verdict": "rejected", … } }` — the verifiers split and the arbiter upheld the rejection. An arbiter appears only after a split.
+  - `{ "status": "pending", "reason": "…" }` — the check did not finish. Only in an `incomplete` run, and REPORT.md lists it under "Rejections not second-checked".
+  - A rejection with no `rejection_check` is an error in a complete run and a warning in an incomplete one. `method` is `independent-agent`; `parent` only where sub-agents cannot be started (stated in `run.limitations`) — in every profile, quick included.
+- An **overturned** rejection (the arbiter did not uphold it) is not a rejected candidate: it is a finding with `verification.rejection_check: { first_reason, first_batch?, second, arbiter }`, so the report shows that one verifier rejected it.
+
+**Verification mode**
+- `run.verification` ∈ `per-candidate | batched` (required). Default `per-candidate`.
+- `batched`: the batch id (`B-01`, …) of a candidate's first verifier goes into `verification.batch` (findings) or `batch` (rejected candidates). A batch holds at most 6 candidates. A critical or high finding never carries a batch id — it was verified singly (directly, or after a batched verdict raised it). Batch ids in a `per-candidate` run are an error.
 - `fixed_since_prior`: findings from a prior run whose fingerprint no longer applies, with evidence that the root cause is gone (not merely that nobody looked).
 
 **Run**
 - `run_status: "incomplete"` + `incomplete_reason` whenever the process could not finish (budget exhausted, verification not possible, critic never clean in standard/deep). An incomplete report says so in its first lines.
 - `sandbox.kind`: `docker` (target code ran in the sandbox), `unsandboxed-with-consent` (the user approved running it on the host), `none-target-code-not-run` (no sandbox and no consent: nothing of the target was executed), `not-needed` (no target code had to run — assess runs that only read source).
-- `agents` counts invocations; with a `budget` the total must not exceed it.
+- `agents` counts invocations (`rejection_checkers` and `arbiters` separately); with a `budget` the total of all five must not exceed it.
 
 ### coverage-ledger.json
 
@@ -164,7 +176,7 @@ Write in the user's language. Keep it scannable: the scorecard and the top findi
 ```markdown
 # Security Hardening Report — <project>
 
-**Target:** <path> @ <commit>(+dirty) · **Date:** <date> · **Mode:** assess | harden | focused · **Profile:** quick | standard | deep · **Stack:** <stacks>
+**Target:** <path> @ <commit>(+dirty) · **Date:** <date> · **Mode:** assess | harden | focused · **Profile:** quick | standard | deep · **Verification:** per-candidate | batched · **Stack:** <stacks>
 (Incomplete run: first line says so, with the reason and what was not covered.)
 
 ## Summary
@@ -215,11 +227,14 @@ Applicable controls first (C01–C37 order), then a compact list of not-applicab
 Plus: new dependencies added, env variables introduced (also in .env.example), checks run before/after and their results, sandbox used.
 
 ## Rejected candidates
-| Fingerprint | Why it is not a vulnerability |
-(Short; shows what was checked and ruled out.)
+| Fingerprint | Why it is not a vulnerability | Second check |
+(Short; shows what was checked and ruled out. Second check: "upheld (2 verifiers)" or "upheld by arbiter" with one line on the decisive point. A finding whose rejection was overturned says so in its own entry: "first rejected, overturned by arbiter".)
+
+## Rejections not second-checked
+Only in an incomplete run with `rejection_check` missing or `pending` (Turkish heading: "İkinci kontrolden geçmemiş retler"). One row per fingerprint with the first verifier's reason and why the check did not run. Say plainly that these are not settled: one verifier rejected them, nobody re-checked. The next run verifies them again. The validator fails the report if this section or one of the fingerprints is missing.
 
 ## Coverage and limitations
-- Profile, waves, agents used (hunters / critics / verifiers), budget.
+- Profile, verification mode, waves, agents used (hunters / critics / verifiers / rejection checkers / arbiters), budget. Rejection check: n upheld · n overturned · n not checked.
 - Ledger summary: units covered / deferred / blocked / out-of-scope, with the reasons for anything not covered.
 - Entry points examined: n (list or appendix), tools run / unavailable, sandbox, areas not reviewed, assumptions.
 - This assessment covers the controls listed; it is not a guarantee that no other vulnerabilities exist.

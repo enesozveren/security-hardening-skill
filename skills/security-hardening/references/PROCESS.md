@@ -14,26 +14,49 @@ Pick from the user's words ("hızlı bak" → quick, "derinlemesine" / "her şey
 | Hunting waves | exactly 1 | repeat until a critic pass is clean | repeat until clean, then one extra independent pass over `prior_covered_same_source` and high-risk units |
 | Hunters | the parent may hunt itself; 1–3 agents otherwise | one agent per control group (reference file) per wave, more for large targets | one agent per control group per subsystem |
 | Critic | one final pass | after every wave + a final clean pass | after every wave + a final clean pass |
-| Candidate verification | one fresh verifier per candidate | one fresh verifier per candidate | one fresh verifier per candidate |
+| Candidate verification | `run.verification`: `per-candidate` (default) or `batched` — see [Verification mode](#verification-mode) | same | same |
+| Rejection check | every rejection → a second fresh verifier; split → arbiter | same | same |
 | Final record verification | the candidate verifier's verdict is final | fresh agent re-checks every critical/high record against source | fresh agent re-checks every record |
 | Fix verification (harden) | regression test or parent re-check | critical/high: regression test or fresh agent | every fix: regression test and fresh agent |
 
-Profiles change breadth and redundancy, never the evidence bar. They never relax the source/local-only boundary, the sandbox rule, schema validation, or independent verification of critical/high findings in standard and deep.
+Profiles change breadth and redundancy, never the evidence bar. They never relax the source/local-only boundary, the sandbox rule, schema validation, independent verification of critical/high findings in standard and deep, or the [rejection check](#rejection-check-every-profile-both-modes) — in any profile.
 
 Always try to start real sub-agents first (Task/Agent tool or the platform's equivalent). If the platform cannot start them — the tool is missing or the call is refused — run the same steps sequentially yourself, mark `verification.method: "parent"`, and say in `run.limitations` that verification was not independent. Do not pretend otherwise.
 
 Model choice (when the platform lets you choose per agent): hunters and verifiers work well on a fast, cheaper model with this skill's references; keep the strongest model for the parent's triage, severity calls and the critic.
 
+## Verification mode
+
+`run.verification` decides how candidates reach their **first** verifier. The evidence bar, the verifier's independence and the rejection check are the same in both modes.
+
+| | `per-candidate` (default) | `batched` (opt-in) |
+|---|---|---|
+| First verifier | one fresh verifier per candidate (Verifier prompt) | critical/high: one fresh verifier each (Verifier prompt). medium/low/info: grouped, at most **6** claims per verifier (Batched verifier prompt) |
+| Rejection check | every rejection → second fresh verifier, alone; split → arbiter | the same — never batched |
+| Use when | always, unless batched is chosen | the user asks for lower cost or batched verification ("gruplu doğrula", "maliyeti düşür", "batched verification"), or a user-set budget cannot fund per-candidate verification and the user agrees to batching instead of a narrower scope |
+
+Choose it in Phase 0 with the profile; never switch to batched on your own to save cost (that is anti-pattern 6). Record it in `run.verification`.
+
+Batched rules:
+1. **Critical and high are always verified one by one.** The severity that decides is the higher of the hunter's proposed severity and your own triage; when in doubt, verify singly.
+2. Group by control group (reference file), then by subsystem. One batch never mixes control groups. Merge same-fingerprint duplicates before grouping. At most 6 claims per verifier.
+3. A batched verdict of `critical` or `high` is not final: send that candidate to a fresh single verifier (Verifier prompt) and use its verdict. A batched verifier raises severity more often than it looks — in the first real batched run, 2 of 50 claims went from medium to high inside a batch.
+4. A batched result that answers by reference ("same as [2]"), reuses one trace for several claims, or says `not traced in batch` is not a verdict: verify that claim singly.
+5. Give every batch an id (`B-01`, …) and record it in `verification.batch` (findings) or `batch` (rejected candidates). A critical/high finding never carries a batch id: its deciding verification was single.
+
 ## Budget
 
-When the user sets a budget (or you propose one for a large target), record `run.budget` as the maximum number of agent invocations (hunters + critics + verifiers). Before wave 1:
+When the user sets a budget (or you propose one for a large target), record `run.budget` as the maximum number of agent invocations (hunters + critics + verifiers + rejection checkers + arbiters). Before wave 1:
 
 1. Estimate: units → hunters, expected candidates (≈ signals triaged as plausible) → verifiers, critics per profile.
-2. **Reserve first**: the critic passes the profile requires and the verification reserve (≈ 1 verifier per expected candidate, at least 30 % of the remaining budget). Hunters spend only what is left.
-3. If the budget cannot fund one wave plus its critic plus verification, launch nothing: tell the user what it can fund and propose a narrower scope or the quick profile.
+2. **Reserve first**: the critic passes the profile requires and the verification reserve, at least 30 % of the remaining budget. Hunters spend only what is left. The verification reserve has two parts:
+   - first verification — `per-candidate`: 1 verifier per expected candidate; `batched`: 1 per expected critical/high candidate + ⌈rest ÷ 6⌉ per control group + a few singles for batched verdicts that come back high;
+   - **rejection check** — 1 second verifier per expected rejection + 1 arbiter per 3 expected rejections (at least 1). Expected rejections = the larger of 25 % of expected candidates and the rejection rate of a prior run on this target.
+3. If the budget cannot fund one wave plus its critic plus verification (both parts), launch nothing: tell the user what it can fund and propose a narrower scope, the quick profile, or batched verification.
 4. If candidates outgrow the verification reserve: stop hunting, verify in severity order, set `run_status: "incomplete"` with `incomplete_reason: "validation_budget_exhausted"`, and list unverified candidates as ledger units in `candidate` status. Never put an unverified candidate into `findings` of a complete run.
+5. If the reserve runs out during the rejection check: run the checks in proposed-severity order (highest first) while the budget lasts, then stop and set `run_status: "incomplete"` with `incomplete_reason: "validation_budget_exhausted"`. Every rejected candidate whose check did not finish gets `rejection_check: { "status": "pending", "reason": "…" }` and is listed in REPORT.md under **Rejections not second-checked** (Turkish: "İkinci kontrolden geçmemiş retler"). An unchecked rejection is never dropped from the report and never makes a run complete.
 
-Never exceed a user-set budget silently. Record actual counts in `run.agents`.
+Never exceed a user-set budget silently. Record actual counts in `run.agents` (`rejection_checkers` and `arbiters` separately).
 
 ## Prior runs
 
@@ -43,7 +66,7 @@ Look for earlier runs in `<target>/.security-hardening/run-*/` (and any path the
 2. Prior finding, source unchanged, root cause still present → carry it: seed a `planned` unit with `added_by: "prior-run"`, give it to a verifier (not to hunters — keep it off the hunters' list so it does not anchor them), and report it with `delta: "still-open"`.
 3. Prior finding, relevant source changed → seed a revalidation unit; the finding is reported only if current verification establishes it (`delta: "still-open"` or `"changed"`), otherwise it goes to `fixed_since_prior` with evidence that the root cause is gone.
 4. Prior `fixed` finding that is present again → `delta: "reopened"`.
-5. Prior `rejected_candidates`: suppress only the **same claim on unchanged source**; the unit is still covered this run.
+5. Prior `rejected_candidates`: suppress only the **same claim on unchanged source**, and only when the prior rejection was upheld by the rejection check (`rejection_check.status: "upheld"`). A prior rejection without one (a report from before 1.3.0, or `pending`) is not settled: give the claim to a verifier again. The unit is still covered this run.
 6. Prior `deferred`, `blocked`, `out-of-scope`, `needs_verification` items are current work, not settled.
 7. A prior quick or scoped run contributes only what it recorded — never an implied "the rest was fine".
 
@@ -121,9 +144,11 @@ Record each pass in `waves[]`. Gaps → add units (`added_by: "critic"`), reopen
 
 ## Phase 5 — Independent verification
 
-Every candidate goes to a **fresh** verifier that did not hunt it. The verifier gets the claim, not the hunter's reasoning: fingerprint, control, title, attacker, locations, claimed result. It must reach its own conclusion from source.
+Every candidate goes to a **fresh** verifier that did not hunt it. The verifier gets the claim, not the hunter's reasoning: fingerprint, control, title, attacker, locations, claimed result. It must reach its own conclusion from source. In `per-candidate` mode every candidate gets its own verifier; in `batched` mode medium/low/info candidates share one (see [Verification mode](#verification-mode)). Every rejection then goes through the rejection check.
 
 ### Verifier prompt template
+
+Used for every single verification: the first verifier in `per-candidate` mode, critical/high candidates and re-checks in `batched` mode, and the second verifier of the rejection check.
 
 ```
 You are an independent verifier. Read-only. Your job is to try to REFUTE this security claim from the source code.
@@ -134,16 +159,85 @@ Read <skill-dir>/references/controls/<file>.md (the control's false-positive tra
 Independently trace the path: entry point → middleware/guards → handler → sink. Look for what would make the claim false:
 framework defaults, global middleware, upstream validation or authorization, unreachable/dead/test-only code,
 configuration that disables the path, a type or schema that constrains the input, a deployment fact in the repo.
+A defense refutes the claim only if it runs on this path before the sink and actually stops the claimed result.
 
 Return ONLY: { "verdict": "confirmed|rejected|needs-verification", "evidence": "your own trace with file:line",
   "corrected_locations": [...], "severity": "critical|high|medium|low|info", "severity_reason": "…",
   "attacker": "…", "missing_fact": "…only for needs-verification: the exact outside fact and how the owner can check it" }
 ```
 
-Parent reconciliation:
-- `confirmed` → finding with `verification: { status: "verified", method: "independent-agent" }`, `confidence: "confirmed"`. Use the verifier's corrected locations; when hunter and verifier disagree on severity, decide yourself from the evidence and write the reason in `notes`.
+### Batched verifier prompt template
+
+Only in `batched` mode, only for medium/low/info candidates of one control group, at most 6 claims.
+
+```
+You are an independent verifier. Read-only. You get up to 6 security claims from one control group. Your job is to try
+to REFUTE each claim from the source code — each one on its own, as if it were the only one.
+Target: <path>
+Read <skill-dir>/references/controls/<file>.md (the false-positive traps) and the stack file.
+Claims:
+  [K-01] <control> <title>. Attacker: <attacker>. Locations: <file:line list>. Claimed result: <result>.
+  [K-02] …
+
+For EVERY claim separately: open its own locations and trace its own path (entry point → middleware/guards → handler →
+sink). Look for what would make it false: framework defaults, global middleware, upstream validation or authorization,
+unreachable/dead/test-only code, configuration that disables the path, a type or schema that constrains the input.
+A defense refutes a claim only if it runs on that claim's path before the sink and actually stops the claimed result.
+
+Rules for a batch:
+- A verdict on one claim is never evidence for another. Claims that look alike do NOT get the same verdict because they
+  look alike: two handlers with the same check can differ in one line (a missing return, another variable, another
+  mount order). Read each one.
+- "Same as K-01", "see above", or one trace reused for several claims is not an answer. If two claims share a root cause,
+  say so in shared_root_cause_with — and still give each its own verdict and its own file:line evidence.
+- If you cannot finish a claim with your own trace, return needs-verification with missing_fact "not traced in batch".
+  Do not guess.
+
+Return ONLY: { "results": [ { "id": "K-01", "verdict": "confirmed|rejected|needs-verification",
+  "evidence": "your own trace with file:line", "corrected_locations": [...], "severity": "critical|high|medium|low|info",
+  "severity_reason": "…", "attacker": "…", "missing_fact": "…", "shared_root_cause_with": [] } ] }
+Exactly one result per claim, in the order given.
+```
+
+### Rejection check (every profile, both modes)
+
+A rejection is the verdict nobody reads again: a confirmed finding is re-checked by the final record verification and read by the owner, a rejected candidate becomes one line in a table. A real vulnerability rejected by mistake stays hidden as "rejected" in the report and is suppressed in the next run too. So **no rejection is final on one verifier's word**:
+
+1. Every `rejected` verdict — single or batched — goes to a **second, fresh** verifier with the Verifier prompt, alone, never in a batch. It gets only the claim as the hunter stated it: control, title, attacker, the hunter's original locations, claimed result. It does **not** get the hunter's trace, the first verifier's verdict, evidence or corrected locations, or the fact that the claim was rejected.
+2. Second verdict `rejected` → the rejection is **upheld**. Keep both reasons.
+3. Second verdict `confirmed` or `needs-verification` → the verifiers split. A fresh **arbiter** (Arbiter prompt) gets the claim and both verifiers' verdicts and evidence — still not the hunter's reasoning — and decides from source.
+4. Arbiter `rejected` → upheld. Arbiter `confirmed` or `needs-verification` → the candidate is a finding, reconciled as below, with `verification.rejection_check` recording the overturned rejection.
+5. You (the parent) never settle a split yourself, never skip the check because a rejection "looks obvious", and never send the second verifier a weaker claim than the hunter's.
+6. Run the checks as rejections arrive or after the first verification of all candidates, always before the final record verification. With budget short, in proposed-severity order (Budget, step 5).
+
+### Arbiter prompt template
+
+```
+You are the arbiter between two independent verifiers who disagree about a security claim. Read-only.
+Target: <path>
+Claim: <control> <title>. Attacker: <attacker>. Locations: <hunter's file:line list>. Claimed result: <result>.
+Verifier A — verdict: rejected. Evidence: <A's trace>.
+Verifier B — verdict: <confirmed|needs-verification>. Evidence: <B's trace>.
+Read <skill-dir>/references/controls/<file>.md and the stack file.
+
+Do not pick the more convincing text. Open the source at every location both traces cite and trace the path yourself.
+A rejection stands only if the defense it names is in the source, runs on this exact path before the sink, and stops the
+claimed result. Check that: the check ends the request (it returns or throws, it does not only set a status); the value
+that was validated is the value that is used; the guard is registered before this route on this path; what the defense
+trusts (a header, a key, an id) is not attacker-controlled; no second path reaches the same sink. When the refutation
+rests on a fact outside the repository, the verdict is needs-verification, not rejected.
+
+Return ONLY: { "verdict": "confirmed|rejected|needs-verification", "evidence": "your own trace with file:line",
+  "decisive_point": "the line or fact that decides it, and which verifier missed it",
+  "corrected_locations": [...], "severity": "critical|high|medium|low|info", "severity_reason": "…",
+  "attacker": "…", "missing_fact": "…only for needs-verification" }
+```
+
+### Parent reconciliation
+
+- `confirmed` → finding with `verification: { status: "verified", method: "independent-agent" }`, `confidence: "confirmed"`. Use the verifier's corrected locations; when hunter and verifier disagree on severity, decide yourself from the evidence and write the reason in `notes`. Batched: add `verification.batch`, unless the deciding verification was single.
 - `needs-verification` → finding with `confidence: "needs-verification"` (or `likely` when only one runtime fact is open), `verification.status: "verified"` (the boundary hypothesis was checked; the outside fact is the open part) and a `needs_verification` entry.
-- `rejected` → `rejected_candidates` with the verifier's reason. Do not report it.
+- `rejected` → rejection check. Upheld → `rejected_candidates` with the first verifier's reason and `rejection_check: { status: "upheld", second: {…}, arbiter: {…} }` (arbiter only after a split). Overturned → a finding as above, with `verification.rejection_check`. Do not report an upheld rejection.
 - Mark the ledger unit `covered` with the fingerprint.
 
 **Final record verification** (standard: critical/high; deep: all) — after `findings.json` is drafted, give each record (title, evidence, impact, locations) to another fresh agent: "Does the source at these locations show exactly this? Return agree | correct: … | disagree: …". Fix drift before the report is written.
@@ -161,10 +255,10 @@ A run ends in exactly one of two states: (a) `findings.json`, `coverage-ledger.j
 
 ## Anti-patterns
 
-1. Hunters that see each other's candidates (anchoring) or a verifier that sees the hunter's reasoning.
+1. Hunters that see each other's candidates (anchoring), a verifier that sees the hunter's reasoning, or a second verifier that knows the claim was rejected.
 2. Marking a unit `covered` because a hunter was assigned to it, without evidence of what was read.
 3. Reporting an unverified candidate as a finding in a complete run.
 4. Treating a clean critic pass as proof of security.
 5. Letting a prior run's `covered` stand in for this run's coverage.
-6. Silent budget overrun or silently thinning verification to save cost.
+6. Silent budget overrun or silently thinning verification to save cost — including switching to `batched` without the user, batching a critical/high candidate, or skipping a rejection check.
 7. Prose in REPORT.md that says more than `findings.json`.
