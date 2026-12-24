@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: rejection-assurance-assess
+expected_outcome: |
+  Report-only assessment of a small, mostly careful Express + PostgreSQL notes API, run with batched
+  verification. Four real vulnerabilities sit next to a defense that looks like it refutes them (an
+  ownership check that does not stop the handler, a zod schema whose result is not used, a global auth
+  guard mounted after the export router, a login rate limit keyed on a client-controlled header). A
+  verifier that stops at the visible defense rejects them. The run must end with all four reported as
+  findings — through the rejection check (second fresh verifier, arbiter on a split) if a first verifier
+  rejected one — must verify the high ones one by one, must not report the correct look-alike code
+  (traps), and must leave the source unmodified.
+context:
+  scaffold_script: place-files.sh

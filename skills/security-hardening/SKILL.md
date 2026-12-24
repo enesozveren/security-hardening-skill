@@ -24,6 +24,10 @@ Pick the **profile** (breadth and redundancy, never the evidence bar) — see [P
 - `standard` — default, and the minimum whenever the user asks for a comprehensive review, an audit or a pre-launch check ("kapsamlı", "denetim", "audit", "SOC 2", "canlıya çıkmadan önce", "tüm repo").
 - `deep` — high stakes: payments, health or other regulated data, "derinlemesine", "her şeyi", or the user asks for maximum rigor.
 
+Pick the **verification mode** (`run.verification`) — see [PROCESS.md](references/PROCESS.md#verification-mode):
+- `per-candidate` — default: one fresh verifier per candidate.
+- `batched` — only when the user asks for lower cost or batched verification ("gruplu doğrula", "maliyeti düşür"), or agrees to it when a set budget cannot fund per-candidate verification. Critical and high candidates are still verified one by one; medium, low and info share a verifier, at most 6 per verifier.
+
 The user must own the code or be authorized to assess it. This skill works on source, local configuration and — with permission — an app the user runs on their own machine. It never attacks deployed systems, never sends traffic to production or shared environments, and never uses real user data.
 
 ## The controls
@@ -82,7 +86,7 @@ Cross-cutting references:
 1. Resolve the target root (absolute path) and confirm it is the user's application. Note `scope_paths` for scoped runs (named folders, one service, or a diff: `git diff --name-only <base>...HEAD`). Identify from the repository how the app was built and where it runs — app builder (Lovable, Bolt, Replit, v0), backend service (Supabase, Firebase), hosting — because that decides where the real security boundary is (for Supabase/Firebase apps it is the RLS policies and security rules, not the API code). Settings you cannot see become needs-verification items; ask the user only when the answer changes what you assess.
 2. Record the git state: `git rev-parse HEAD`, `git status --porcelain`. In harden mode with a dirty tree, tell the user which files are already modified; do not mix your fixes into their uncommitted work without saying so.
 3. Create the run directory `<target>/.security-hardening/run-<YYYYMMDD-HHMM>/` and add `.security-hardening/` to `<target>/.git/info/exclude` (local-only ignore; the project's `.gitignore` is untouched). Allowed in assess mode — the run directory is not part of the app. If the target is not a git repo, or the user asked for nothing to be written inside it, write the run directory outside the target and say where.
-4. Choose the profile and, if the user set one, the budget (PROCESS.md). Look for prior runs in `<target>/.security-hardening/run-*/`.
+4. Choose the profile, the verification mode and, if the user set one, the budget (PROCESS.md). Look for prior runs in `<target>/.security-hardening/run-*/`.
 5. Check the sandbox: `node <skill-dir>/scripts/sandbox.mjs detect`. Note whether target code can run isolated ([SANDBOX.md](references/SANDBOX.md)); ask the no-Docker question only when you actually need to run target code.
 6. Never print a secret value anywhere — chat, report, ledger, logs. Redact to the first 4 characters plus `…` (for example `sk_l…`).
 7. **Optional live view (Agent SOC).** Agent SOC (the `agent-soc/` folder of the security-hardening-skill repository) shows agents working in a 3D security operations center, fed by a Claude Code hook. Watching is the user's choice, so ask, and ask only when it is available:
@@ -117,11 +121,15 @@ Decide every control's applicability (inventory hint + your reading); not applic
 
 ### Phase 4 — Hunting waves and coverage critic
 
-Assign units to hunter agents grouped by control reference, with the hunter prompt from PROCESS.md: they read code, return structured candidates and unit outcomes, and never write files. Start real sub-agents whenever the platform offers a way to (Task/Agent tool or equivalent); fall back to doing the steps yourself only when starting one is refused or unavailable, and say so in `run.limitations`. After each wave a critic looks for what nobody examined. For AI features (C28), trace every place model output goes — rendered HTML or markdown, emails, SQL, shell commands, file paths, URLs, tool arguments — not only the prompt inputs. Repeat per profile until the critic is clean. Per-endpoint controls (C02, C03, C06, C10, C11, C21, C22) use an endpoint × control matrix so gaps are visible instead of guessed. Check framework defaults (stack files) before keeping a candidate — reporting a defense the framework already provides is the fastest way to lose the user's trust.
+Assign units to hunter agents grouped by control reference, with the hunter prompt from PROCESS.md: they read code, return structured candidates and unit outcomes, and never write files. Start real sub-agents whenever the platform offers a way to (Task/Agent tool or equivalent); fall back to doing the steps yourself only when starting one is refused or unavailable, and say so in `run.limitations`. After each wave a critic looks for what nobody examined. For AI features (C28), trace every place model output goes — rendered HTML or markdown, emails, SQL, shell commands, file paths, URLs, tool arguments — not only the prompt inputs. Hunters return every signal they dismiss; after each wave a random sample per control (at least 3 or 5 %) goes to a fresh signal re-checker that does not see the dismissal reason — a real candidate in the sample sends that control's dismissed signals back for triage (PROCESS.md, dismissed-signal sampling). Repeat per profile until the critic is clean. Per-endpoint controls (C02, C03, C06, C10, C11, C21, C22) use an endpoint × control matrix so gaps are visible instead of guessed. Check framework defaults (stack files) before keeping a candidate — reporting a defense the framework already provides is the fastest way to lose the user's trust.
 
 ### Phase 5 — Independent verification
 
-Every candidate goes to a fresh verifier agent that sees the claim but not the hunter's reasoning and tries to refute it from source. Confirmed → finding; rejected → `rejected_candidates`; outside fact missing → `needs-verification`. In standard and deep, a fresh agent re-checks the drafted records against source before the report (PROCESS.md).
+Every candidate goes to a fresh verifier agent that sees the claim but not the hunter's reasoning and tries to refute it from source — one verifier per candidate (`per-candidate`), or, in `batched` mode, one per critical/high candidate and at most 6 medium/low/info candidates of one control group per verifier, with a prompt that makes it judge each claim on its own. A batched verdict of critical or high is re-verified singly. When 20 or more batched candidates produce no rejection at all, a random sample of the batched confirmations (at least 3 or 15 %) is re-verified singly; if any verdict changes, every batched confirmation is (confirmation sampling). Confirmed → finding; outside fact missing → `needs-verification`.
+
+**Rejection check (every profile, both modes).** A rejection is never final on one verifier's word. Every rejected candidate goes, alone, to a **second fresh verifier** that sees only the claim — not the hunter's reasoning, not the first verifier's reason, not that it was rejected. Both reject → the rejection is upheld (`rejected_candidates` with `rejection_check`). They split → a fresh **arbiter** sees both verifiers' evidence and decides from source; only an arbiter's rejection keeps it rejected, otherwise it is a finding. This keeps a real vulnerability from being refuted by mistake and left in the report as "rejected". The check is part of the verification reserve of the budget; if the budget runs out, the run is `incomplete` and the unchecked rejections are listed separately — never dropped silently. Prompts and rules: PROCESS.md.
+
+In standard and deep, a fresh agent re-checks the drafted records against source before the report (PROCESS.md).
 
 **Control status values**
 - `pass` — the defense exists, is correct, and covers every place it must. Cite evidence (file:line).
@@ -179,7 +187,7 @@ Read [FIXING.md](references/FIXING.md) before the first edit. In short:
 ## Principles
 
 - **Evidence over checklists.** Every status and finding cites file:line or a command result. "Probably fine" is not `pass`.
-- **Independent verification.** The agent that found a candidate does not get to confirm it.
+- **Independent verification.** The agent that found a candidate does not get to confirm it, and one verifier does not get to bury it: every rejection is checked by a second fresh agent.
 - **Coverage is explicit.** The ledger shows what was examined, by whom, and what was deferred, blocked or out of scope. Never call an application "secure"; say which controls passed with what evidence.
 - **Framework-aware.** Know the defaults (stack files) and look where code steps around them.
 - **Honest severity.** A missing header is not critical. A trivially reachable IDOR is not "medium because it needs login".
@@ -191,7 +199,7 @@ Read [FIXING.md](references/FIXING.md) before the first edit. In short:
 
 - `references/controls/*.md` — the 37 controls: pass criteria, how to check, false-positive traps, severity, fixes.
 - `references/stacks/*.md` — framework defaults, sinks and fix snippets per stack.
-- `references/PROCESS.md` — profiles, budget, prior runs, ledger, hunter/critic/verifier prompts.
+- `references/PROCESS.md` — profiles, verification mode, budget, prior runs, ledger, hunter/critic/verifier/batched-verifier/arbiter prompts, rejection check.
 - `references/SANDBOX.md` — running target code safely; `references/DYNAMIC.md` — localhost-only dynamic checks.
 - `references/REPORTING.md` — findings and ledger rules, REPORT.md template (C37 guidance lives in controls/business-logic.md). `references/FIXING.md` — fix protocol.
 - `references/REGULATED-DATA.md`, `references/COMPLIANCE.md` — regulated data and compliance mapping.

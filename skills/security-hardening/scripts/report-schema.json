@@ -9,7 +9,7 @@
     "schema_version": { "const": "2.0" },
     "run": {
       "type": "object",
-      "required": ["target", "mode", "profile", "date", "stacks", "tools", "limitations", "run_status", "sandbox", "prior_runs"],
+      "required": ["target", "mode", "profile", "verification", "signal_sampling", "date", "stacks", "tools", "limitations", "run_status", "sandbox", "prior_runs"],
       "additionalProperties": false,
       "properties": {
         "target": { "type": "string", "minLength": 1 },
@@ -17,6 +17,34 @@
         "dirty": { "type": ["boolean", "null"] },
         "mode": { "enum": ["assess", "harden", "focused"] },
         "profile": { "enum": ["quick", "standard", "deep"] },
+        "verification": { "enum": ["per-candidate", "batched"], "description": "how candidates reach their first verifier (references/PROCESS.md, Verification mode). batched: critical/high still one by one, medium/low/info at most 6 per verifier. The rejection check applies in both." },
+        "confirmation_sampling": {
+          "type": "object",
+          "description": "batched mode only (required there): re-verifying a random sample of batched confirmations singly when the batches rejected nothing (references/PROCESS.md, Confirmation sampling)",
+          "required": ["triggered", "batched_candidates", "batched_rejections", "sample", "changed", "escalated"],
+          "additionalProperties": false,
+          "properties": {
+            "triggered": { "type": "boolean", "description": "must be true when batched_candidates >= 20 and batched_rejections = 0" },
+            "batched_candidates": { "type": "integer", "minimum": 0, "description": "candidates whose first verdict came from a batch" },
+            "batched_rejections": { "type": "integer", "minimum": 0 },
+            "sample": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" }, "description": "at least max(3, 15 %) of the batched candidates that were not rejected" },
+            "changed": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" }, "description": "sampled candidates whose single verdict differed from the batch verdict" },
+            "escalated": { "type": "boolean", "description": "every batched confirmation was re-verified singly (required when changed is non-empty)" },
+            "method": { "type": "string", "description": "how the sample was drawn" }
+          }
+        },
+        "signal_sampling": {
+          "type": "object",
+          "description": "totals of dismissed-signal sampling; per control in the ledger's signal_triage (references/PROCESS.md)",
+          "required": ["dismissed", "sampled", "sample_candidates", "reopened_controls"],
+          "additionalProperties": false,
+          "properties": {
+            "dismissed": { "type": "integer", "minimum": 0, "description": "scan signals hunters dropped without making them candidates" },
+            "sampled": { "type": "integer", "minimum": 0 },
+            "sample_candidates": { "type": "integer", "minimum": 0, "description": "sampled signals a fresh re-checker turned into candidates (or marked unsure)" },
+            "reopened_controls": { "type": "array", "items": { "$ref": "#/$defs/control_id" }, "description": "controls whose dismissed signals were triaged again" }
+          }
+        },
         "budget": { "type": ["integer", "null"], "minimum": 1, "description": "maximum agent invocations, null when unset" },
         "scope_paths": { "type": "array", "items": { "type": "string" }, "description": "empty = whole repository" },
         "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
@@ -41,6 +69,9 @@
             "hunters": { "type": "integer", "minimum": 0 },
             "critics": { "type": "integer", "minimum": 0 },
             "verifiers": { "type": "integer", "minimum": 0 },
+            "rejection_checkers": { "type": "integer", "minimum": 0, "description": "second verifiers of the rejection check" },
+            "arbiters": { "type": "integer", "minimum": 0, "description": "arbiters called when the two verifiers split" },
+            "signal_checkers": { "type": "integer", "minimum": 0, "description": "fresh agents that re-checked samples of dismissed signals (and re-triage hunters for reopened controls)" },
             "waves": { "type": "integer", "minimum": 0 }
           }
         },
@@ -120,7 +151,10 @@
             "properties": {
               "status": { "enum": ["verified", "unverified"] },
               "method": { "enum": ["independent-agent", "parent", "test", "tool", "dynamic-probe"] },
-              "notes": { "type": "string" }
+              "notes": { "type": "string" },
+              "batch": { "$ref": "#/$defs/batch_id" },
+              "single_recheck": { "$ref": "#/$defs/check_verdict", "description": "confirmation sampling: the single fresh verifier's verdict on a batched candidate; it decides" },
+              "rejection_check": { "$ref": "#/$defs/overturned_rejection" }
             }
           },
           "delta": { "enum": ["new", "still-open", "reopened", "changed"], "description": "required when run.prior_runs is non-empty" },
@@ -152,8 +186,10 @@
           "fingerprint": { "$ref": "#/$defs/fingerprint" },
           "control": { "$ref": "#/$defs/control_id" },
           "title": { "type": "string", "minLength": 5 },
-          "reason": { "type": "string", "minLength": 10 },
-          "locations": { "type": "array", "items": { "type": "object", "required": ["path"], "additionalProperties": false, "properties": { "path": { "type": "string" }, "line": { "type": "integer", "minimum": 1 } } } }
+          "reason": { "type": "string", "minLength": 10, "description": "the first verifier's reason" },
+          "locations": { "type": "array", "items": { "type": "object", "required": ["path"], "additionalProperties": false, "properties": { "path": { "type": "string" }, "line": { "type": "integer", "minimum": 1 } } } },
+          "batch": { "$ref": "#/$defs/batch_id" },
+          "rejection_check": { "$ref": "#/$defs/rejection_check" }
         }
       }
     },
@@ -205,6 +241,42 @@
     "status": { "enum": ["pass", "partial", "fail", "needs-verification", "not-applicable", "not-assessed"] },
     "control_id": { "type": "string", "pattern": "^C(0[1-9]|[12][0-9]|3[0-7])$" },
     "finding_id": { "type": "string", "pattern": "^SH-\\d{3,}$" },
+    "batch_id": { "type": "string", "pattern": "^B-\\d{2,}$", "description": "batched verification: the batch the first verifier saw this candidate in" },
+    "verdict": { "enum": ["confirmed", "rejected", "needs-verification"] },
+    "check_verdict": {
+      "type": "object",
+      "required": ["verdict", "method", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "method": { "enum": ["independent-agent", "parent"], "description": "parent only where sub-agents cannot be started (say so in run.limitations)" },
+        "evidence": { "type": "string", "minLength": 10, "description": "this agent's own trace with file:line" }
+      }
+    },
+    "rejection_check": {
+      "type": "object",
+      "description": "rejection check of a rejected candidate: a second fresh verifier saw only the claim; an arbiter decided when the two split",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["upheld", "pending"], "description": "upheld: the rejection survived the check. pending: the check did not finish (incomplete run only)" },
+        "second": { "$ref": "#/$defs/check_verdict" },
+        "arbiter": { "$ref": "#/$defs/check_verdict" },
+        "reason": { "type": "string", "description": "pending: why the check did not finish" }
+      }
+    },
+    "overturned_rejection": {
+      "type": "object",
+      "description": "on a finding: the first verifier rejected it, the second did not, and the arbiter did not uphold the rejection",
+      "required": ["first_reason", "second", "arbiter"],
+      "additionalProperties": false,
+      "properties": {
+        "first_reason": { "type": "string", "minLength": 10 },
+        "first_batch": { "$ref": "#/$defs/batch_id" },
+        "second": { "$ref": "#/$defs/check_verdict" },
+        "arbiter": { "$ref": "#/$defs/check_verdict" }
+      }
+    },
     "fingerprint": { "type": "string", "pattern": "^C(0[1-9]|[12][0-9]|3[0-7]):[a-z0-9][a-z0-9._/-]{2,}:[a-z0-9][a-z0-9-]{2,}$", "description": "<control>:<repo-relative file or component, lowercase>:<root-cause-slug>, stable across runs, independent of line numbers" },
     "ledger": {
       "type": "object",
@@ -231,6 +303,24 @@
               "fingerprints": { "type": "array", "items": { "$ref": "#/$defs/fingerprint" } },
               "reason": { "type": "string" },
               "added_by": { "enum": ["seed", "critic", "hunter", "prior-run"] }
+            }
+          }
+        },
+        "signal_triage": {
+          "type": "array",
+          "description": "dismissed-signal sampling per control",
+          "items": {
+            "type": "object",
+            "required": ["control", "dismissed", "sampled", "sample_candidates", "reopened"],
+            "additionalProperties": false,
+            "properties": {
+              "control": { "$ref": "#/$defs/control_id" },
+              "dismissed": { "type": "integer", "minimum": 0 },
+              "sampled": { "type": "integer", "minimum": 0 },
+              "sample_candidates": { "type": "integer", "minimum": 0 },
+              "reopened": { "type": "boolean" },
+              "method": { "type": "string" },
+              "reason": { "type": "string", "description": "why the sample is smaller than the rule asks (incomplete run only)" }
             }
           }
         },
